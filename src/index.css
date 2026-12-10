@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@layer utilities {
+  .font-script {
+    font-family: 'Great Vibes', 'Alex Brush', 'Dancing Script', 'Brush Script MT', cursive;
+  }
+
+  .font-photograph-signature {
+    font-family: 'Photograph Signature', 'Herr Von Muellerhoff', 'Allura', 'Alex Brush', 'Sacramento', 'Great Vibes', cursive;
+  }
+}
+
