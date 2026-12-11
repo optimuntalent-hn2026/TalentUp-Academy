@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   INITIAL_USERS, 
   INITIAL_COURSES, 
@@ -24,6 +24,39 @@ import { PasswordRecoveryModal } from './components/PasswordRecoveryModal';
 import { HomeView } from './components/HomeView';
 import { Footer } from './components/Footer';
 import { generateCertificatePDF } from './utils/pdfGenerator';
+import { getDiplomaDesignConfig, saveDiplomaDesignConfig } from './utils/diplomaDesignStorage';
+import { useFirebase } from './context/FirebaseContext';
+import {
+  fetchPublishedCourses,
+  fetchDiplomaDesignFromFirestore,
+  fetchAllCoursesAdmin,
+  upsertCourseDoc,
+  updateCourseDoc,
+  deleteCourseDoc,
+  fetchAllUsersAdmin,
+  fetchUsersForCompany,
+  resolveOrCreateUserForGoogleAuth,
+  createUserDoc,
+  updateUserDoc,
+  deleteUserDoc,
+  fetchAllCompaniesAdmin,
+  createCompanyDoc,
+  updateCompanyDoc,
+  deleteCompanyDoc,
+  fetchAllEnrollmentsAdmin,
+  fetchEnrollmentsForCompany,
+  fetchMyEnrollments,
+  upsertEnrollmentDoc,
+  fetchAllCertificatesAdmin,
+  fetchCertificatesForCompany,
+  fetchMyCertificates,
+  upsertCertificateDoc,
+  fetchTrainingRequestsForCompany,
+  createTrainingRequestDoc,
+  updateTrainingRequestDoc,
+  subscribeTrainingRequestsAdmin,
+  seedLmsCatalogAndDemoData,
+} from './services/firestoreLmsService';
 import { Award, Download, BookOpen, CheckCircle2, AlertCircle, LogIn, Lock, ShieldCheck, KeyRound } from 'lucide-react';
 
 // Helper to check whether current URL corresponds to the isolated Admin portal (/admin)
@@ -81,11 +114,186 @@ export default function App() {
 
   // Quick feedback toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isSeedingFirestore, setIsSeedingFirestore] = useState<boolean>(false);
+  const syncedCourseIdsRef = useRef<Set<string>>(new Set());
+
+  const {
+    firebaseUser,
+    authReady,
+    isVerifiedAdminUser,
+    signInWithGoogle,
+    signOutFirebase,
+  } = useFirebase();
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
+
+  // Load public catalog & institutional diploma design from Firestore on startup
+  useEffect(() => {
+    let cancelled = false;
+    fetchPublishedCourses()
+      .then((remoteCourses) => {
+        if (cancelled || remoteCourses.length === 0) return;
+        remoteCourses.forEach((c) => syncedCourseIdsRef.current.add(c.id));
+        setCourses((prev) => {
+          const drafts = prev.filter((c) => !c.isPublished);
+          const mergedIds = new Set(remoteCourses.map((c) => c.id));
+          return [...remoteCourses, ...drafts.filter((d) => !mergedIds.has(d.id))];
+        });
+      })
+      .catch((err) => {
+        console.error('Error fetching public courses from Firestore:', err);
+      });
+
+    fetchDiplomaDesignFromFirestore()
+      .then((remoteDesign) => {
+        if (!cancelled && remoteDesign) {
+          saveDiplomaDesignConfig(remoteDesign);
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching diploma design from Firestore:', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load role-scoped Firestore data whenever Firebase Auth state settles
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !firebaseUser.emailVerified) {
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribeRequests: (() => void) | undefined;
+
+    if (isVerifiedAdminUser) {
+      if (isAdminRoute) {
+        setIsAdminAuthenticated(true);
+        try {
+          sessionStorage.setItem('optimum_admin_auth', 'true');
+        } catch {
+          // Ignore storage error
+        }
+        setCurrentRole('ADMIN');
+        setActiveTab((prev) => (prev.startsWith('admin-') ? prev : 'admin-kpis'));
+      }
+
+      Promise.all([
+        fetchAllCoursesAdmin(),
+        fetchAllUsersAdmin(),
+        fetchAllCompaniesAdmin(),
+        fetchAllEnrollmentsAdmin(),
+        fetchAllCertificatesAdmin(),
+      ])
+        .then(([remoteCourses, remoteUsers, remoteCompanies, remoteEnrollments, remoteCerts]) => {
+          if (cancelled) return;
+          if (remoteCourses.length > 0) {
+            remoteCourses.forEach((c) => syncedCourseIdsRef.current.add(c.id));
+            setCourses(remoteCourses);
+          }
+          if (remoteUsers.length > 0) {
+            setUsers((prev) => {
+              const adminFallback = prev.find((u) => u.role === 'ADMIN');
+              const hasAdmin = remoteUsers.some((u) => u.role === 'ADMIN');
+              return hasAdmin || !adminFallback ? remoteUsers : [adminFallback, ...remoteUsers];
+            });
+          }
+          if (remoteCompanies.length > 0) {
+            setCompanies(remoteCompanies);
+          }
+          if (remoteEnrollments.length > 0) {
+            setEnrollments(remoteEnrollments);
+          }
+          if (remoteCerts.length > 0) {
+            setCertificates(remoteCerts);
+          }
+        })
+        .catch((err) => {
+          console.error('Error loading Admin collections from Firestore:', err);
+        });
+
+      unsubscribeRequests = subscribeTrainingRequestsAdmin((remoteReqs) => {
+        if (!cancelled && remoteReqs.length > 0) {
+          setTrainingRequests(remoteReqs);
+        }
+      });
+    } else {
+      const publishedIds = courses.filter((c) => c.isPublished).map((c) => c.id);
+      resolveOrCreateUserForGoogleAuth(
+        firebaseUser.uid,
+        firebaseUser.email || '',
+        firebaseUser.displayName || '',
+        firebaseUser.photoURL || '',
+        publishedIds
+      )
+        .then(async ({ user: resolvedUser, matchedCompany }) => {
+          if (cancelled) return;
+
+          if (resolvedUser.role === 'COMPANY' && matchedCompany && matchedCompany.status === 'ACTIVE') {
+            setCompanies((prev) => {
+              const exists = prev.some((c) => c.id === matchedCompany.id);
+              return exists
+                ? prev.map((c) => (c.id === matchedCompany.id ? matchedCompany : c))
+                : [matchedCompany, ...prev];
+            });
+            setActiveCompany((prev) => prev || matchedCompany);
+
+            const [compUsers, compEnrollments, compCerts, compReqs] = await Promise.all([
+              fetchUsersForCompany(matchedCompany.id),
+              fetchEnrollmentsForCompany(matchedCompany.id),
+              fetchCertificatesForCompany(matchedCompany.id),
+              fetchTrainingRequestsForCompany(matchedCompany.id),
+            ]);
+            if (cancelled) return;
+            if (compUsers.length > 0) setUsers(compUsers);
+            if (compEnrollments.length > 0) setEnrollments(compEnrollments);
+            if (compCerts.length > 0) setCertificates(compCerts);
+            if (compReqs.length > 0) setTrainingRequests(compReqs);
+          } else {
+            setUsers((prev) => {
+              const exists = prev.some((u) => u.id === resolvedUser.id);
+              return exists
+                ? prev.map((u) => (u.id === resolvedUser.id ? resolvedUser : u))
+                : [resolvedUser, ...prev];
+            });
+            setActiveStudentUser((prev) => prev || resolvedUser);
+
+            const [myEnrollments, myCerts] = await Promise.all([
+              fetchMyEnrollments(firebaseUser.uid, resolvedUser.email),
+              fetchMyCertificates(firebaseUser.uid, resolvedUser.email),
+            ]);
+            if (cancelled) return;
+            if (myEnrollments.length > 0) {
+              setEnrollments((prev) => {
+                const map = new Map(prev.map((e) => [e.id, e]));
+                myEnrollments.forEach((e) => map.set(e.id, e));
+                return Array.from(map.values());
+              });
+            }
+            if (myCerts.length > 0) {
+              setCertificates((prev) => {
+                const map = new Map(prev.map((c) => [c.id, c]));
+                myCerts.forEach((c) => map.set(c.id, c));
+                return Array.from(map.values());
+              });
+            }
+          }
+        })
+        .catch((err) => {
+          console.error('Error hydrating Google user session from Firestore:', err);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      if (unsubscribeRequests) unsubscribeRequests();
+    };
+  }, [authReady, firebaseUser, isVerifiedAdminUser, isAdminRoute]);
 
   // Global Password Recovery State across all profiles (Admin, Company, Student)
   const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
@@ -100,12 +308,34 @@ export default function App() {
   };
 
   const handleResetUserPassword = (userId: string, newPassword: string) => {
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, temporaryPassword: newPassword } : u));
+    setUsers(prev => prev.map(u => {
+      if (u.id === userId) {
+        const updated = { ...u, temporaryPassword: newPassword };
+        if (isVerifiedAdminUser && u.role !== 'ADMIN') {
+          updateUserDoc(updated, false).catch((err) =>
+            console.error('Error updating user password in Firestore:', err)
+          );
+        }
+        return updated;
+      }
+      return u;
+    }));
     showToast('Contraseña restablecida exitosamente. Ya puedes iniciar sesión con tu nueva clave.');
   };
 
   const handleResetCompanyPassword = (companyId: string, newPassword: string) => {
-    setCompanies(prev => prev.map(c => c.id === companyId ? { ...c, temporaryPassword: newPassword } : c));
+    setCompanies(prev => prev.map(c => {
+      if (c.id === companyId) {
+        const updated = { ...c, temporaryPassword: newPassword };
+        if (isVerifiedAdminUser) {
+          updateCompanyDoc(updated).catch((err) =>
+            console.error('Error updating company password in Firestore:', err)
+          );
+        }
+        return updated;
+      }
+      return c;
+    }));
     showToast('Contraseña de Empresa restablecida exitosamente. Ya puedes iniciar sesión.');
   };
 
@@ -198,6 +428,9 @@ export default function App() {
     } catch (e) {
       console.error('Error removing admin session', e);
     }
+    if (firebaseUser) {
+      signOutFirebase();
+    }
     showToast('Has cerrado la sesión del Administrador Maestro.');
   };
 
@@ -221,11 +454,43 @@ export default function App() {
     showToast(`¡Bienvenido(a), ${user.name}! Sesión iniciada.`);
   };
 
+  const handleGoogleStudentLogin = async () => {
+    const signedUser = await signInWithGoogle();
+    if (!signedUser || !signedUser.email) return;
+
+    try {
+      const publishedIds = courses.filter((c) => c.isPublished).map((c) => c.id);
+      const { user: resolvedUser } = await resolveOrCreateUserForGoogleAuth(
+        signedUser.uid,
+        signedUser.email,
+        signedUser.displayName || '',
+        signedUser.photoURL || '',
+        publishedIds
+      );
+      if (resolvedUser.status === 'INACTIVE') {
+        await signOutFirebase();
+        showToast('Tu cuenta se encuentra temporalmente inactiva. Contacta al Administrador Maestro.');
+        return;
+      }
+      setUsers((prev) => {
+        const exists = prev.some((u) => u.id === resolvedUser.id);
+        return exists ? prev.map((u) => (u.id === resolvedUser.id ? resolvedUser : u)) : [resolvedUser, ...prev];
+      });
+      handleStudentLoginSuccess(resolvedUser);
+    } catch (err) {
+      console.error('Error signing in student with Google:', err);
+      showToast('No se pudo completar el inicio de sesión con Google.');
+    }
+  };
+
   const handleStudentLogout = () => {
     setActiveStudentUser(null);
     setCurrentRole('STUDENT');
     setIsAdminRoute(false);
     setActiveTab('student-login');
+    if (firebaseUser) {
+      signOutFirebase();
+    }
     showToast('Has cerrado sesión del portal de estudiantes.');
   };
 
@@ -251,10 +516,47 @@ export default function App() {
     showToast(`¡Bienvenido(a) a ${company.name}! Portal de gestión habilitado.`);
   };
 
+  const handleGoogleCompanyLogin = async () => {
+    const signedUser = await signInWithGoogle();
+    if (!signedUser || !signedUser.email) return;
+
+    try {
+      const publishedIds = courses.filter((c) => c.isPublished).map((c) => c.id);
+      const { matchedCompany } = await resolveOrCreateUserForGoogleAuth(
+        signedUser.uid,
+        signedUser.email,
+        signedUser.displayName || '',
+        signedUser.photoURL || '',
+        publishedIds
+      );
+      if (!matchedCompany) {
+        await signOutFirebase();
+        showToast(`El correo "${signedUser.email}" no está registrado como empresa cliente activa en Firestore.`);
+        return;
+      }
+      if (matchedCompany.status === 'INACTIVE') {
+        await signOutFirebase();
+        showToast(`La cuenta de "${matchedCompany.name}" está inactiva.`);
+        return;
+      }
+      setCompanies((prev) => {
+        const exists = prev.some((c) => c.id === matchedCompany.id);
+        return exists ? prev.map((c) => (c.id === matchedCompany.id ? matchedCompany : c)) : [matchedCompany, ...prev];
+      });
+      handleCompanyLoginSuccess(matchedCompany);
+    } catch (err) {
+      console.error('Error signing in company with Google:', err);
+      showToast('No se pudo validar tu cuenta corporativa con Google.');
+    }
+  };
+
   const handleCompanyLogout = () => {
     setActiveCompany(null);
     setCurrentRole('COMPANY');
     setActiveTab('company-login');
+    if (firebaseUser) {
+      signOutFirebase();
+    }
     showToast('Sesión de empresa desconectada.');
   };
 
@@ -270,11 +572,43 @@ export default function App() {
     showToast(`Ingresando al portal corporativo de: ${company.name}`);
   };
 
+  // Explicit Admin Seed Action for Firestore
+  const handleSeedFirestore = async () => {
+    if (!isVerifiedAdminUser) {
+      showToast('Debes iniciar sesión con la cuenta Google del Administrador Maestro (optimuntalent@gmail.com) para sincronizar en Firestore.');
+      return;
+    }
+    setIsSeedingFirestore(true);
+    try {
+      await seedLmsCatalogAndDemoData({
+        courses,
+        companies,
+        users,
+        enrollments,
+        certificates,
+        trainingRequests,
+        diplomaDesign: getDiplomaDesignConfig(),
+      });
+      courses.forEach((c) => syncedCourseIdsRef.current.add(c.id));
+      showToast('¡Catálogo, empresas, estudiantes, inscripciones y diplomas sincronizados en Firestore!');
+    } catch (err) {
+      console.error('Error seeding Firestore:', err);
+      showToast('Ocurrió un error al sincronizar los datos en Firestore.');
+    } finally {
+      setIsSeedingFirestore(false);
+    }
+  };
+
   // Company CRUD & Request Operations
   const handleAddCompany = (newCompany: Company) => {
     // For demo companies, strictly preserve the demo courses chosen by Admin (up to 3)
     if (newCompany.isDemo) {
       setCompanies(prev => [newCompany, ...prev]);
+      if (isVerifiedAdminUser) {
+        createCompanyDoc(newCompany).catch((err) =>
+          console.error('Error saving demo company to Firestore:', err)
+        );
+      }
       showToast(`Demostración para "${newCompany.name}" creada exitosamente (4 días, ${newCompany.assignedCourseIds.length} cursos).`);
       return;
     }
@@ -286,6 +620,11 @@ export default function App() {
       assignedCourseIds: Array.from(new Set([...(newCompany.assignedCourseIds || []), ...allCourseIds])),
     };
     setCompanies(prev => [companyWithAllCourses, ...prev]);
+    if (isVerifiedAdminUser) {
+      createCompanyDoc(companyWithAllCourses).catch((err) =>
+        console.error('Error saving company to Firestore:', err)
+      );
+    }
     showToast(`Empresa "${newCompany.name}" registrada con acceso automático a todas las capacitaciones.`);
   };
 
@@ -294,6 +633,11 @@ export default function App() {
     if (activeCompany?.id === updatedCompany.id) {
       setActiveCompany(updatedCompany);
     }
+    if (isVerifiedAdminUser) {
+      updateCompanyDoc(updatedCompany).catch((err) =>
+        console.error('Error updating company in Firestore:', err)
+      );
+    }
     showToast(`Empresa "${updatedCompany.name}" actualizada con éxito.`);
   };
 
@@ -301,8 +645,14 @@ export default function App() {
     setCompanies(prev => prev.map(c => {
       if (c.id === companyId) {
         const nextStatus = c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        const updated = { ...c, status: nextStatus as Company['status'] };
+        if (isVerifiedAdminUser) {
+          updateCompanyDoc(updated).catch((err) =>
+            console.error('Error updating company status in Firestore:', err)
+          );
+        }
         showToast(`Estado de la empresa ${c.name} cambiado a: ${nextStatus === 'ACTIVE' ? 'Activo' : 'Pausado'}`);
-        return { ...c, status: nextStatus };
+        return updated;
       }
       return c;
     }));
@@ -314,20 +664,39 @@ export default function App() {
       setActiveCompany(null);
       setActiveTab('company-login');
     }
+    if (isVerifiedAdminUser) {
+      deleteCompanyDoc(companyId).catch((err) =>
+        console.error('Error deleting company from Firestore:', err)
+      );
+    }
     showToast('Empresa eliminada del catálogo corporativo.');
   };
 
   const handleCreateTrainingRequest = (req: TrainingRequest) => {
     setTrainingRequests(prev => [req, ...prev]);
+    if (firebaseUser) {
+      createTrainingRequestDoc(req, firebaseUser.uid).catch((err) =>
+        console.error('Error saving training request to Firestore:', err)
+      );
+    }
     showToast(`¡Solicitud enviada al Usuario Maestro! Tema: "${req.topic}"`);
   };
 
-  const handleHomeTrainingRequest = (req: Partial<TrainingRequest>) => {
+  const handleHomeTrainingRequest = async (req: Partial<TrainingRequest>): Promise<boolean> => {
+    let activeFbUser = firebaseUser;
+    if (!activeFbUser) {
+      activeFbUser = await signInWithGoogle();
+    }
+    if (!activeFbUser) {
+      showToast('Por favor inicia sesión con Google para enviar tu solicitud empresarial.');
+      return false;
+    }
+
     const fullReq: TrainingRequest = {
       id: `req-home-${Date.now()}`,
       companyId: `comp-lead-${Date.now()}`,
       companyName: req.companyName || 'Empresa Solicitante',
-      requestedBy: req.requestedBy || 'Contacto Empresarial',
+      requestedBy: req.requestedBy || activeFbUser.displayName || 'Contacto Empresarial',
       topic: req.topic || 'Capacitación Corporativa',
       category: req.category || 'Liderazgo',
       targetAudience: req.targetAudience || 'Colaboradores',
@@ -337,12 +706,26 @@ export default function App() {
       createdAt: new Date().toISOString().split('T')[0],
       adminResponse: 'Solicitud empresarial recibida desde la página principal de TalentUp Academy by Optimun Talent. Se contactará para definir propuesta.',
     };
-    setTrainingRequests(prev => [fullReq, ...prev]);
-    showToast(`¡Solicitud para "${fullReq.companyName}" enviada con éxito a TalentUp Academy by Optimun Talent!`);
+
+    try {
+      await createTrainingRequestDoc(fullReq, activeFbUser.uid);
+      setTrainingRequests(prev => [fullReq, ...prev]);
+      showToast(`¡Solicitud para "${fullReq.companyName}" enviada y guardada con éxito!`);
+      return true;
+    } catch (err) {
+      console.error('Error creating training request in Firestore:', err);
+      showToast('No se pudo guardar la solicitud en la nube. Intenta nuevamente.');
+      return false;
+    }
   };
 
   const handleUpdateTrainingRequest = (updatedReq: TrainingRequest) => {
     setTrainingRequests(prev => prev.map(r => r.id === updatedReq.id ? updatedReq : r));
+    if (isVerifiedAdminUser) {
+      updateTrainingRequestDoc(updatedReq).catch((err) =>
+        console.error('Error updating training request in Firestore:', err)
+      );
+    }
     showToast(`Solicitud "${updatedReq.topic}" actualizada (${updatedReq.status}).`);
   };
 
@@ -350,9 +733,20 @@ export default function App() {
   const handleUpdateStudentProfile = (updatedUser: User) => {
     setUsers(prev => prev.map(u => u.id === updatedUser.id ? updatedUser : u));
     setActiveStudentUser(updatedUser);
+    if (firebaseUser) {
+      updateUserDoc(updatedUser, !isVerifiedAdminUser).catch((err) =>
+        console.error('Error updating student profile in Firestore:', err)
+      );
+    }
     setCertificates(prev => prev.map(c => {
       if (c.userId === updatedUser.id) {
-        return { ...c, studentName: updatedUser.name };
+        const updatedCert: Certificate = { ...c, studentName: updatedUser.name };
+        if (firebaseUser && syncedCourseIdsRef.current.has(c.courseId)) {
+          upsertCertificateDoc(updatedCert, firebaseUser.uid).catch((err) =>
+            console.error('Error syncing certificate name in Firestore:', err)
+          );
+        }
+        return updatedCert;
       }
       return c;
     }));
@@ -361,26 +755,58 @@ export default function App() {
 
   // Update enrollment (e.g. lesson progress or evaluation result)
   const handleUpdateEnrollment = (updated: Enrollment) => {
+    const targetUser = users.find((u) => u.id === updated.userId) || activeStudentUser;
+    const enriched: Enrollment = {
+      ...updated,
+      studentEmail: updated.studentEmail || targetUser?.email?.toLowerCase(),
+      companyId: updated.companyId || targetUser?.companyId,
+      ownerUid: updated.ownerUid || targetUser?.ownerUid || (firebaseUser?.uid === updated.userId ? firebaseUser.uid : undefined),
+    };
+
     setEnrollments(prev => {
-      const idx = prev.findIndex(e => e.id === updated.id || (e.userId === updated.userId && e.courseId === updated.courseId));
+      const idx = prev.findIndex(e => e.id === enriched.id || (e.userId === enriched.userId && e.courseId === enriched.courseId));
       if (idx >= 0) {
         const next = [...prev];
-        next[idx] = updated;
+        next[idx] = enriched;
         return next;
       }
-      return [...prev, updated];
+      return [...prev, enriched];
     });
+
+    if (firebaseUser && syncedCourseIdsRef.current.has(enriched.courseId)) {
+      upsertEnrollmentDoc(enriched, firebaseUser.uid).catch((err) =>
+        console.error('Error saving enrollment to Firestore:', err)
+      );
+    }
   };
 
   // Issue new certificate
   const handleIssueCertificate = (newCert: Certificate) => {
-    setCertificates(prev => [newCert, ...prev]);
-    showToast(`¡Certificado oficial ${newCert.certificateCode} emitido con éxito!`);
+    const targetUser = users.find((u) => u.id === newCert.userId) || activeStudentUser;
+    const enriched: Certificate = {
+      ...newCert,
+      studentEmail: newCert.studentEmail || targetUser?.email?.toLowerCase(),
+      companyId: newCert.companyId || targetUser?.companyId,
+      ownerUid: newCert.ownerUid || targetUser?.ownerUid || (firebaseUser?.uid === newCert.userId ? firebaseUser.uid : undefined),
+    };
+
+    setCertificates(prev => [enriched, ...prev]);
+    if (firebaseUser && syncedCourseIdsRef.current.has(enriched.courseId)) {
+      upsertCertificateDoc(enriched, firebaseUser.uid).catch((err) =>
+        console.error('Error saving certificate to Firestore:', err)
+      );
+    }
+    showToast(`¡Certificado oficial ${enriched.certificateCode} emitido con éxito!`);
   };
 
   // User (Student) Handlers
   const handleAddUser = (newUser: User) => {
     setUsers(prev => [newUser, ...prev]);
+    if (firebaseUser && (isVerifiedAdminUser || activeCompany?.status === 'ACTIVE')) {
+      createUserDoc(newUser).catch((err) =>
+        console.error('Error creating user in Firestore:', err)
+      );
+    }
     showToast(`Usuario ${newUser.name} dado de alta con credenciales generadas.`);
   };
 
@@ -389,6 +815,11 @@ export default function App() {
     if (activeStudentUser?.id === updatedUser.id) {
       setActiveStudentUser(updatedUser);
     }
+    if (firebaseUser && (isVerifiedAdminUser || activeCompany?.status === 'ACTIVE')) {
+      updateUserDoc(updatedUser, false).catch((err) =>
+        console.error('Error updating user in Firestore:', err)
+      );
+    }
     showToast(`Datos actualizados para ${updatedUser.name}.`);
   };
 
@@ -396,8 +827,14 @@ export default function App() {
     setUsers(prev => prev.map(u => {
       if (u.id === userId) {
         const nextStatus = u.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+        const updated = { ...u, status: nextStatus as User['status'] };
+        if (firebaseUser && (isVerifiedAdminUser || activeCompany?.status === 'ACTIVE')) {
+          updateUserDoc(updated, false).catch((err) =>
+            console.error('Error updating user status in Firestore:', err)
+          );
+        }
         showToast(`Estado de ${u.name} cambiado a: ${nextStatus === 'ACTIVE' ? 'Activo' : 'Baja Temporal'}`);
-        return { ...u, status: nextStatus };
+        return updated;
       }
       return u;
     }));
@@ -405,6 +842,11 @@ export default function App() {
 
   const handleDeleteUser = (userId: string) => {
     setUsers(prev => prev.filter(u => u.id !== userId));
+    if (firebaseUser && (isVerifiedAdminUser || activeCompany?.status === 'ACTIVE')) {
+      deleteUserDoc(userId).catch((err) =>
+        console.error('Error deleting user from Firestore:', err)
+      );
+    }
     showToast('Usuario colaborador eliminado.');
   };
 
@@ -418,6 +860,12 @@ export default function App() {
         ? comp.assignedCourseIds
         : [...comp.assignedCourseIds, newCourse.id]
     })));
+    if (isVerifiedAdminUser) {
+      syncedCourseIdsRef.current.add(newCourse.id);
+      upsertCourseDoc(newCourse, true).catch((err) =>
+        console.error('Error saving new course to Firestore:', err)
+      );
+    }
     showToast(`Capacitación "${newCourse.title}" creada y habilitada automáticamente para todas las empresas.`);
   };
 
@@ -425,8 +873,14 @@ export default function App() {
     setCourses(prev => prev.map(c => {
       if (c.id === courseId) {
         const nextPub = !c.isPublished;
+        const updated = { ...c, isPublished: nextPub };
+        if (isVerifiedAdminUser) {
+          updateCourseDoc(updated).catch((err) =>
+            console.error('Error updating course publish status in Firestore:', err)
+          );
+        }
         showToast(`Curso "${c.title}" marcado como ${nextPub ? 'Publicado' : 'Borrador'}.`);
-        return { ...c, isPublished: nextPub };
+        return updated;
       }
       return c;
     }));
@@ -434,11 +888,22 @@ export default function App() {
 
   const handleUpdateCourse = (updatedCourse: Course) => {
     setCourses(prev => prev.map(c => c.id === updatedCourse.id ? updatedCourse : c));
+    if (isVerifiedAdminUser) {
+      syncedCourseIdsRef.current.add(updatedCourse.id);
+      updateCourseDoc(updatedCourse).catch((err) =>
+        console.error('Error updating course in Firestore:', err)
+      );
+    }
     showToast(`Capacitación "${updatedCourse.title}" actualizada exitosamente.`);
   };
 
   const handleDeleteCourse = (courseId: string) => {
     setCourses(prev => prev.filter(c => c.id !== courseId));
+    if (isVerifiedAdminUser) {
+      deleteCourseDoc(courseId).catch((err) =>
+        console.error('Error deleting course from Firestore:', err)
+      );
+    }
     showToast('Capacitación eliminada del catálogo.');
   };
 
@@ -522,6 +987,8 @@ export default function App() {
                 navigateToPublic('COMPANY');
               }}
               onOpenPasswordRecovery={(email, role) => handleOpenPasswordRecovery(email, role || 'ADMIN')}
+              onSeedFirestore={isVerifiedAdminUser ? handleSeedFirestore : undefined}
+              isSeedingFirestore={isSeedingFirestore}
             />
           )
         ) : (
@@ -552,6 +1019,7 @@ export default function App() {
               <StudentLoginView
                 users={users}
                 onLoginSuccess={handleStudentLoginSuccess}
+                onGoogleLogin={handleGoogleStudentLogin}
                 onSwitchToCompany={() => navigateToPublic('COMPANY')}
                 onOpenPasswordRecovery={(email) => handleOpenPasswordRecovery(email, 'STUDENT')}
               />
@@ -562,6 +1030,7 @@ export default function App() {
               <CompanyLoginView
                 companies={companies}
                 onLoginSuccess={handleCompanyLoginSuccess}
+                onGoogleLogin={handleGoogleCompanyLogin}
                 onSwitchToStudent={() => navigateToPublic('STUDENT')}
                 onOpenPasswordRecovery={(email) => handleOpenPasswordRecovery(email, 'COMPANY')}
               />

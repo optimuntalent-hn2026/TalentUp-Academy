@@ -38,6 +38,8 @@ import {
   DEFAULT_DIPLOMA_DESIGN 
 } from '../utils/diplomaDesignStorage';
 import { generateCertificatePDF } from '../utils/pdfGenerator';
+import { saveDiplomaDesignToFirestore } from '../services/firestoreLmsService';
+import { useFirebase } from '../context/FirebaseContext';
 
 interface DiplomaDesignEditorProps {
   onNotifyToast?: (msg: string) => void;
@@ -93,20 +95,36 @@ export const DiplomaDesignEditor: React.FC<DiplomaDesignEditorProps> = ({
     }
   };
 
-  const handleSave = () => {
+  const { isVerifiedAdminUser } = useFirebase();
+
+  const handleSave = async () => {
     const saved = saveDiplomaDesignConfig(config);
     setConfig(saved);
     setHasUnsavedChanges(false);
+    if (isVerifiedAdminUser) {
+      try {
+        await saveDiplomaDesignToFirestore(saved);
+      } catch (err) {
+        console.error('Error saving diploma design to Firestore:', err);
+      }
+    }
     if (onNotifyToast) {
       onNotifyToast('¡Diseño institucional de diplomas guardado con éxito! Se aplicará a todos los certificados de la plataforma.');
     }
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (window.confirm('¿Deseas restablecer el formato de diploma al diseño predeterminado de TalentUp Academy by Optimun Talent?')) {
       const reset = resetDiplomaDesignConfig();
       setConfig(reset);
       setHasUnsavedChanges(false);
+      if (isVerifiedAdminUser) {
+        try {
+          await saveDiplomaDesignToFirestore(reset);
+        } catch (err) {
+          console.error('Error resetting diploma design in Firestore:', err);
+        }
+      }
       if (onNotifyToast) {
         onNotifyToast('Formato de diploma restablecido a los valores institucionales de fábrica.');
       }

@@ -31,6 +31,14 @@ import {
   calculateExpirationDate, 
   formatDateToISO 
 } from '../utils/dateUtils';
+import { useFirebase } from '../context/FirebaseContext';
+import {
+  fetchReminderConfigFromFirestore,
+  saveReminderConfigToFirestore,
+  fetchReminderLogsAdmin,
+  createReminderLogsBatch,
+  ReminderLogEntry,
+} from '../services/firestoreLmsService';
 
 export interface SentReminderRecord {
   id: string;
@@ -94,11 +102,58 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
     return [];
   });
 
+  const { isVerifiedAdminUser } = useFirebase();
+
+  useEffect(() => {
+    if (!isVerifiedAdminUser) return;
+    let cancelled = false;
+    fetchReminderConfigFromFirestore()
+      .then((enabled) => {
+        if (!cancelled && enabled !== null) {
+          setIsAutoReminderActive(enabled);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('optimum_auto_reminder_enabled', String(enabled));
+          }
+        }
+      })
+      .catch((err) => console.error('Error loading reminder config from Firestore:', err));
+
+    fetchReminderLogsAdmin()
+      .then((logs) => {
+        if (!cancelled && logs.length > 0) {
+          const mapped: SentReminderRecord[] = logs.map((l) => ({
+            id: l.id,
+            targetId: l.targetId,
+            targetName: l.targetName,
+            targetType: l.targetType,
+            email: l.email,
+            planLabel: 'Membresía LMS',
+            expirationDate: '',
+            daysRemaining: l.daysRemainingAtSend,
+            sentAt: l.sentAt,
+            trigger: l.type === 'AUTO_10_DAYS' ? 'AUTOMATIC_10_DAYS' : 'MANUAL_ADMIN',
+            status: 'DELIVERED',
+          }));
+          setSentReminders(mapped);
+        }
+      })
+      .catch((err) => console.error('Error loading reminder logs from Firestore:', err));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isVerifiedAdminUser]);
+
   // Save auto-reminder state
   const handleToggleAutoReminder = (enabled: boolean) => {
     setIsAutoReminderActive(enabled);
     if (typeof window !== 'undefined') {
       localStorage.setItem('optimum_auto_reminder_enabled', String(enabled));
+    }
+    if (isVerifiedAdminUser) {
+      saveReminderConfigToFirestore(enabled).catch((err) =>
+        console.error('Error saving reminder config to Firestore:', err)
+      );
     }
     if (onNotifyToast) {
       onNotifyToast(
@@ -109,11 +164,26 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
     }
   };
 
-  // Save sent reminders log to localStorage
-  const saveSentReminders = (newLog: SentReminderRecord[]) => {
+  // Save sent reminders log to localStorage & Firestore
+  const saveSentReminders = (newLog: SentReminderRecord[], newlyCreatedEntries: SentReminderRecord[] = []) => {
     setSentReminders(newLog);
     if (typeof window !== 'undefined') {
       localStorage.setItem('optimum_sent_reminders_log', JSON.stringify(newLog));
+    }
+    if (isVerifiedAdminUser && newlyCreatedEntries.length > 0) {
+      const firestoreEntries: ReminderLogEntry[] = newlyCreatedEntries.map((r) => ({
+        id: r.id,
+        targetId: r.targetId,
+        targetName: r.targetName,
+        targetType: r.targetType,
+        email: r.email,
+        sentAt: r.sentAt,
+        daysRemainingAtSend: r.daysRemaining,
+        type: r.trigger === 'AUTOMATIC_10_DAYS' ? 'AUTO_10_DAYS' : 'MANUAL',
+      }));
+      createReminderLogsBatch(firestoreEntries).catch((err) =>
+        console.error('Error saving reminder logs batch to Firestore:', err)
+      );
     }
   };
 
@@ -269,7 +339,7 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
     }));
 
     const updatedLog = [...newRecords, ...sentReminders];
-    saveSentReminders(updatedLog);
+    saveSentReminders(updatedLog, newRecords);
 
     if (onNotifyToast) {
       onNotifyToast(
@@ -314,7 +384,7 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
       status: 'DELIVERED',
     };
 
-    saveSentReminders([record, ...sentReminders]);
+    saveSentReminders([record, ...sentReminders], [record]);
     setPreviewEmailTarget(null);
 
     if (onNotifyToast) {

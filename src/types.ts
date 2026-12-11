@@ -4,6 +4,7 @@ export type AccessPeriod = '4_DAYS_DEMO' | '1_MONTH' | '3_MONTHS' | '6_MONTHS' |
 
 export interface Company {
   id: string;
+  ownerUid?: string;
   name: string; // Corporate name
   legalId?: string; // ID Tributario / Tax ID / RFC
   contactName: string; // Contact manager
@@ -23,6 +24,7 @@ export interface Company {
 
 export interface TrainingRequest {
   id: string;
+  ownerUid?: string;
   companyId: string;
   companyName: string;
   requestedBy: string; // contact person
@@ -39,6 +41,7 @@ export interface TrainingRequest {
 
 export interface User {
   id: string;
+  ownerUid?: string;
   name: string;
   email: string;
   role: UserRole;
@@ -106,6 +109,9 @@ export interface Course {
 export interface Enrollment {
   id: string;
   userId: string;
+  ownerUid?: string;
+  studentEmail?: string;
+  companyId?: string;
   courseId: string;
   enrolledAt: string;
   status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
@@ -121,6 +127,9 @@ export interface Certificate {
   id: string;
   certificateCode: string; // e.g. OPT-2026-X892
   userId: string;
+  ownerUid?: string;
+  studentEmail?: string;
+  companyId?: string;
   studentName: string;
   courseId: string;
   courseTitle: string;

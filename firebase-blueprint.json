@@ -1,0 +1,817 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200,
+          "description": "Verified administrator email"
+        },
+        "createdTimestamp": {
+          "type": "string",
+          "description": "Server timestamp of creation"
+        }
+      },
+      "required": ["uid", "email", "createdTimestamp"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "LMS user profile (Student, Company Manager, or Admin) with strict PII access control.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "COMPANY", "STUDENT"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "INACTIVE"]
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "companyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "assignedCourseIds": {
+          "type": "array",
+          "description": "Course IDs assigned to the student (max 50)"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accessDuration": {
+          "type": "string",
+          "enum": ["4_DAYS_DEMO", "1_MONTH", "3_MONTHS", "6_MONTHS", "1_YEAR"]
+        },
+        "accessExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "assignedCoursesCount": {
+          "type": "number"
+        },
+        "temporaryPassword": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "jobTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "learningInterests": {
+          "type": "array",
+          "description": "Up to 20 learning interest tags"
+        },
+        "notificationPreferences": {
+          "type": "object",
+          "description": "Email and notification preferences map"
+        },
+        "createdTimestamp": {
+          "type": "string",
+          "description": "Server timestamp of creation"
+        },
+        "updatedTimestamp": {
+          "type": "string",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": ["id", "name", "email", "role", "status", "createdAt", "createdTimestamp", "updatedTimestamp"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "B2B corporate client or 4-day demo organization.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "legalId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "temporaryPassword": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "INACTIVE"]
+        },
+        "maxCollaborators": {
+          "type": "number"
+        },
+        "assignedCourseIds": {
+          "type": "array",
+          "description": "Assigned course IDs (max 50, or 3 for demos)"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accessDuration": {
+          "type": "string",
+          "enum": ["4_DAYS_DEMO", "1_MONTH", "3_MONTHS", "6_MONTHS", "1_YEAR"]
+        },
+        "accessExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "maxDemoCourses": {
+          "type": "number"
+        },
+        "demoStartedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdTimestamp": {
+          "type": "string"
+        },
+        "updatedTimestamp": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "name", "contactName", "email", "status", "maxCollaborators", "assignedCourseIds", "createdAt", "createdTimestamp", "updatedTimestamp"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Published or draft LMS training program with lessons and evaluation config.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Liderazgo", "Tecnología", "Cumplimiento", "Habilidades Blandas", "Operaciones"]
+        },
+        "durationHours": {
+          "type": "number"
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "instructorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "instructorRole": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "lessons": {
+          "type": "array",
+          "description": "Ordered modules/lessons (max 30)"
+        },
+        "evaluation": {
+          "type": "object",
+          "description": "External evaluation configuration"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdTimestamp": {
+          "type": "string"
+        },
+        "updatedTimestamp": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "title", "subtitle", "description", "category", "durationHours", "thumbnailUrl", "isPublished", "instructorName", "instructorRole", "lessons", "evaluation", "createdAt", "createdTimestamp", "updatedTimestamp"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student progress and evaluation record for a course.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "companyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "courseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enrolledAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED"]
+        },
+        "progressPercentage": {
+          "type": "number"
+        },
+        "completedLessonIds": {
+          "type": "array",
+          "description": "Completed lesson IDs (max 50)"
+        },
+        "evaluationScore": {
+          "type": "number"
+        },
+        "evaluationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "PASSED", "FAILED"]
+        },
+        "evaluationDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "certificateId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdTimestamp": {
+          "type": "string"
+        },
+        "updatedTimestamp": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "userId", "courseId", "enrolledAt", "status", "progressPercentage", "completedLessonIds", "createdTimestamp", "updatedTimestamp"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Official diploma issued upon passing a course evaluation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "certificateCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "studentEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "companyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "courseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "instructorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "issueDate": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "score": {
+          "type": "number"
+        },
+        "durationHours": {
+          "type": "number"
+        },
+        "qrVerificationUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdTimestamp": {
+          "type": "string"
+        },
+        "updatedTimestamp": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "certificateCode", "userId", "studentName", "courseId", "courseTitle", "instructorName", "issueDate", "score", "durationHours", "qrVerificationUrl", "createdTimestamp", "updatedTimestamp"]
+    },
+    "TrainingRequest": {
+      "title": "TrainingRequest",
+      "description": "Corporate training or 4-day demo request submitted by a company or prospect.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "requestedBy": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 250
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Liderazgo", "Tecnología", "Cumplimiento", "Habilidades Blandas", "Operaciones", "Demostración"]
+        },
+        "targetAudience": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "estimatedLearners": {
+          "type": "number"
+        },
+        "preferredDeadline": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "IN_REVIEW", "APPROVED", "IN_PROGRESS", "COMPLETED", "REJECTED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adminResponse": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdTimestamp": {
+          "type": "string"
+        },
+        "updatedTimestamp": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "ownerUid", "companyId", "companyName", "requestedBy", "topic", "category", "targetAudience", "estimatedLearners", "details", "status", "createdAt", "createdTimestamp", "updatedTimestamp"]
+    },
+    "CommercialQuote": {
+      "title": "CommercialQuote",
+      "description": "B2B commercial quotation authored and dispatched by the master admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quoteNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "companyId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "contactName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "legalId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "issueDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "validUntilDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "HNL"]
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["DEMO", "MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL", "CUSTOM"]
+        },
+        "planTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "collaboratorsCount": {
+          "type": "number"
+        },
+        "includedCourseIds": {
+          "type": "array"
+        },
+        "includedCoursesSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "taxPercent": {
+          "type": "number"
+        },
+        "taxAmount": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "paymentTerms": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "benefitsList": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "SENT", "ACCEPTED", "EXPIRED"]
+        },
+        "sentAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "lastSentEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "directorName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "directorTitle": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdTimestamp": {
+          "type": "string"
+        },
+        "updatedTimestamp": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "quoteNumber", "companyName", "contactName", "contactEmail", "issueDate", "validUntilDate", "currency", "planTier", "planTitle", "collaboratorsCount", "items", "subtotal", "discountAmount", "taxPercent", "taxAmount", "totalAmount", "paymentTerms", "benefitsList", "status", "directorName", "directorTitle", "createdTimestamp", "updatedTimestamp"]
+    },
+    "EmailCampaign": {
+      "title": "EmailCampaign",
+      "description": "Bulk prospecting or customer email campaign log.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 250
+        },
+        "targetCategory": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "recipientsCount": {
+          "type": "number"
+        },
+        "recipients": {
+          "type": "array"
+        },
+        "sentAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "templateId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "previewText": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SENT", "DRAFT"]
+        },
+        "createdTimestamp": {
+          "type": "string"
+        },
+        "updatedTimestamp": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "campaignName", "subject", "targetCategory", "recipientsCount", "recipients", "sentAt", "templateId", "previewText", "content", "status", "createdTimestamp", "updatedTimestamp"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Platform-wide configuration documents such as diplomaDesign and reminderConfig.",
+      "type": "object",
+      "properties": {
+        "settingKey": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "templateStyle": {
+          "type": "string",
+          "enum": ["CLASSIC_PETROLEUM", "ELEGANT_GOLD", "ROYAL_NAVY", "EMERALD_PRESTIGE", "TECH_MINIMAL"]
+        },
+        "primaryColor": { "type": "string", "maxLength": 32 },
+        "secondaryColor": { "type": "string", "maxLength": 32 },
+        "accentColor": { "type": "string", "maxLength": 32 },
+        "backgroundColor": { "type": "string", "maxLength": 32 },
+        "mainTitle": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 120 },
+        "presentedToText": { "type": "string", "maxLength": 120 },
+        "completionText": { "type": "string", "maxLength": 300 },
+        "modalityText": { "type": "string", "maxLength": 120 },
+        "durationPrefix": { "type": "string", "maxLength": 80 },
+        "fontFamily": {
+          "type": "string",
+          "enum": ["GREAT_VIBES", "PLAYFAIR", "CINZEL", "MONTSERRAT"]
+        },
+        "borderStyle": {
+          "type": "string",
+          "enum": ["GEOMETRIC_SIDEBAR", "DOUBLE_GOLD_BORDER", "ORNATE_FRAME", "CLEAN_MINIMAL"]
+        },
+        "showRosetteMedal": { "type": "boolean" },
+        "showQrCode": { "type": "boolean" },
+        "showSignatureCurve": { "type": "boolean" },
+        "directorName": { "type": "string", "maxLength": 150 },
+        "directorTitle": { "type": "string", "maxLength": 150 },
+        "instructorTitleLabel": { "type": "string", "maxLength": 120 },
+        "validityFooterText": { "type": "string", "maxLength": 300 },
+        "institutionName": { "type": "string", "maxLength": 150 },
+        "customLogoUrl": { "type": "string", "maxLength": 200000 },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "autoReminderEnabled": { "type": "boolean" },
+        "updatedTimestamp": { "type": "string" }
+      },
+      "required": ["settingKey", "updatedTimestamp"]
+    },
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Audit log of automatic or manual expiring-access reminder emails.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 200 },
+        "targetType": { "type": "string", "enum": ["STUDENT", "COMPANY"] },
+        "email": { "type": "string", "maxLength": 200 },
+        "sentAt": { "type": "string", "maxLength": 60 },
+        "daysRemainingAtSend": { "type": "number" },
+        "type": { "type": "string", "enum": ["AUTO_10_DAYS", "MANUAL"] },
+        "createdTimestamp": { "type": "string" }
+      },
+      "required": ["id", "targetId", "targetName", "targetType", "email", "sentAt", "daysRemainingAtSend", "type", "createdTimestamp"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Bootstrap and delegated administrator UID registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles for students, company managers, and master admin."
+    },
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Corporate client organizations and 4-day demo trials."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "LMS training courses catalog."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Student course progress and evaluation scores."
+    },
+    "/certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Official issued diplomas and verification metadata."
+    },
+    "/trainingRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/TrainingRequest" },
+      "description": "Training and 4-day demo requests submitted to the master admin."
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/CommercialQuote" },
+      "description": "Commercial quotations managed by the master admin."
+    },
+    "/emailCampaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/EmailCampaign" },
+      "description": "Mass email prospecting and announcement campaigns."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Institutional settings including diplomaDesign and reminderConfig."
+    },
+    "/reminderLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReminderLog" },
+      "description": "Audit log of access expiration reminders."
+    }
+  }
+}

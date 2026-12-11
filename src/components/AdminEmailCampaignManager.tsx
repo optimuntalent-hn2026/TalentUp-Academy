@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Mail, 
   Send, 
@@ -24,6 +24,8 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { Company, User, Course, EmailCampaign } from '../types';
+import { useFirebase } from '../context/FirebaseContext';
+import { fetchEmailCampaignsAdmin, saveEmailCampaignDoc } from '../services/firestoreLmsService';
 
 interface AdminEmailCampaignManagerProps {
   companies: Company[];
@@ -38,6 +40,7 @@ export const AdminEmailCampaignManager: React.FC<AdminEmailCampaignManagerProps>
   courses,
   onOpenQuoteForCompany,
 }) => {
+  const { isVerifiedAdminUser } = useFirebase();
   // Target audience selection
   const [audienceFilter, setAudienceFilter] = useState<'ALL_COMPANIES' | 'ACTIVE_COMPANIES' | 'DEMO_COMPANIES' | 'EXPIRING_COMPANIES' | 'ALL_STUDENTS' | 'CUSTOM_PROSPECTS'>('ALL_COMPANIES');
   const [selectedRecipientEmails, setSelectedRecipientEmails] = useState<string[]>([]);
@@ -335,14 +338,30 @@ TalentUp Academy by Optimun Talent`,
     setEmailBody(templates[templateKey].body);
   };
 
-  // Initialize template on mount if empty
-  React.useEffect(() => {
+  // Initialize template on mount if empty & load campaigns from Firestore
+  useEffect(() => {
     if (!emailSubject && !emailBody) {
       applyTemplate('PROSPECT_B2B');
     }
-    // Set all recipients of initial filter by default
     setSelectedRecipientEmails(audienceList.map(a => a.email));
   }, []);
+
+  useEffect(() => {
+    if (!isVerifiedAdminUser) return;
+    let cancelled = false;
+    fetchEmailCampaignsAdmin()
+      .then((remoteCampaigns) => {
+        if (!cancelled && remoteCampaigns.length > 0) {
+          setCampaignHistory(remoteCampaigns);
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading email campaigns from Firestore:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isVerifiedAdminUser]);
 
   // Sync recipient selection when audienceFilter changes
   const handleAudienceFilterChange = (filter: typeof audienceFilter) => {
@@ -427,6 +446,11 @@ TalentUp Academy by Optimun Talent`,
         };
 
         setCampaignHistory(prev => [newCampaign, ...prev]);
+        if (isVerifiedAdminUser) {
+          saveEmailCampaignDoc(newCampaign).catch((err) => {
+            console.error('Error saving email campaign to Firestore:', err);
+          });
+        }
         setSendSuccessNotice(`¡Campaña enviada exitosamente a ${total} destinatarios! Registrada en el historial de despachos.`);
         setTimeout(() => setSendSuccessNotice(null), 7000);
       }

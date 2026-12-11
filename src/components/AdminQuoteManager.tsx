@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   FileText, 
   Send, 
@@ -27,6 +27,8 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { Company, Course, CommercialQuote, QuoteItem, AccessPeriod } from '../types';
+import { useFirebase } from '../context/FirebaseContext';
+import { fetchQuotesAdmin, saveQuoteDoc } from '../services/firestoreLmsService';
 
 interface AdminQuoteManagerProps {
   companies: Company[];
@@ -39,6 +41,7 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
   courses,
   initialSelectedCompanyId,
 }) => {
+  const { isVerifiedAdminUser } = useFirebase();
   const WHATSAPP_NUMBER = '50487901466';
 
   // State: Selected pre-existing company or custom
@@ -161,6 +164,23 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
       directorTitle: 'Gerente General',
     }
   ]);
+
+  useEffect(() => {
+    if (!isVerifiedAdminUser) return;
+    let cancelled = false;
+    fetchQuotesAdmin()
+      .then((remoteQuotes) => {
+        if (!cancelled && remoteQuotes.length > 0) {
+          setQuoteHistory(remoteQuotes);
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading quotes from Firestore:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isVerifiedAdminUser]);
 
   // Recalculate totals
   const subtotal = useMemo(() => {
@@ -414,6 +434,11 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
       };
 
       setQuoteHistory(prev => [newQuoteRecord, ...prev]);
+      if (isVerifiedAdminUser) {
+        saveQuoteDoc(newQuoteRecord).catch((err) => {
+          console.error('Error saving quote to Firestore:', err);
+        });
+      }
       setQuoteSentNotice(`¡Cotización ${quoteNumber} enviada con éxito a ${contactEmail}! Registrada en el historial de propuestas.`);
       setTimeout(() => setQuoteSentNotice(null), 7000);
     }, 700);

@@ -18,10 +18,12 @@ import {
 } from 'lucide-react';
 import { User } from '../types';
 import { formatAccessPeriodLabel, formatSpanishDate } from '../utils/dateUtils';
+import { useFirebase } from '../context/FirebaseContext';
 
 interface StudentLoginViewProps {
   users: User[];
   onLoginSuccess: (user: User) => void;
+  onGoogleLogin?: () => Promise<void>;
   onSwitchToAdmin?: () => void;
   onSwitchToCompany?: () => void;
   onOpenPasswordRecovery?: (email?: string) => void;
@@ -30,10 +32,12 @@ interface StudentLoginViewProps {
 export const StudentLoginView: React.FC<StudentLoginViewProps> = ({
   users,
   onLoginSuccess,
+  onGoogleLogin,
   onSwitchToAdmin,
   onSwitchToCompany,
   onOpenPasswordRecovery,
 }) => {
+  const { isSigningIn, authError } = useFirebase();
   const [emailInput, setEmailInput] = useState<string>('');
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -159,6 +163,37 @@ export const StudentLoginView: React.FC<StudentLoginViewProps> = ({
               <div className="space-y-1">
                 <p className="font-bold text-rose-900">Error de Autenticación</p>
                 <p className="leading-relaxed">{errorMessage}</p>
+              </div>
+            </div>
+          )}
+
+          {onGoogleLogin && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={onGoogleLogin}
+                disabled={isSigningIn}
+                className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                  <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z" />
+                  <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z" />
+                  <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.1-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z" />
+                  <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5L1.6 17.2C3.5 21.1 7.4 24 12 24z" />
+                </svg>
+                <span>
+                  {isSigningIn ? 'Conectando con Google...' : 'Continuar con Google'}
+                </span>
+              </button>
+              {authError && (
+                <p className="text-[11px] text-rose-600 font-medium text-center">{authError}</p>
+              )}
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="shrink-0 mx-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  o con usuario y contraseña
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
               </div>
             </div>
           )}

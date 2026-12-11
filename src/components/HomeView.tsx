@@ -41,7 +41,7 @@ interface HomeViewProps {
   onOpenStudentLogin: () => void;
   onOpenCompanyLogin: () => void;
   onOpenPasswordRecovery: (email?: string) => void;
-  onRequestTraining: (request: Partial<TrainingRequest>) => void;
+  onRequestTraining: (request: Partial<TrainingRequest>) => Promise<boolean> | void;
   onSelectCourse?: (course: Course) => void;
   onNavigateToAdmin?: () => void;
 }
@@ -98,7 +98,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     }
   };
 
-  const handleDemoRequestSubmit = (e: React.FormEvent, sendToWhatsApp: boolean = false) => {
+  const handleDemoRequestSubmit = async (e: React.FormEvent, sendToWhatsApp: boolean = false) => {
     e.preventDefault();
     if (!demoCompName.trim() || !demoContactEmail.trim() || !demoContactName.trim()) return;
 
@@ -129,7 +129,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       adminResponse: 'Solicitud de Demostración Corporativa de 4 Días recibida. El Usuario Maestro creará el acceso demo con los 3 cursos seleccionados.',
     };
 
-    onRequestTraining(newReq);
+    const result = await onRequestTraining(newReq);
+    if (result === false) return;
     setDemoSubmitted(true);
 
     if (sendToWhatsApp) {
@@ -165,7 +166,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     ? publishedCourses
     : publishedCourses.filter(c => c.category === selectedCategory);
 
-  const handleCorporateRequestSubmit = (e: React.FormEvent) => {
+  const handleCorporateRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!companyName.trim() || !contactEmail.trim() || !topic.trim()) return;
 
@@ -182,7 +183,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       adminResponse: 'Solicitud empresarial recibida desde la página principal. Un asesor académico de TalentUp Academy by Optimun Talent se comunicará en breve.',
     };
 
-    onRequestTraining(newReq);
+    const result = await onRequestTraining(newReq);
+    if (result === false) return;
     setRequestSubmitted(true);
     setTimeout(() => {
       setRequestSubmitted(false);

@@ -173,6 +173,8 @@ interface AdminDashboardProps {
   onUpdateTrainingRequest: (req: TrainingRequest) => void;
   onImpersonateCompany?: (company: Company) => void;
   onOpenPasswordRecovery?: (email?: string, role?: UserRole) => void;
+  onSeedFirestore?: () => Promise<void>;
+  isSeedingFirestore?: boolean;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -200,6 +202,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateTrainingRequest,
   onImpersonateCompany,
   onOpenPasswordRecovery,
+  onSeedFirestore,
+  isSeedingFirestore = false,
 }) => {
   // Search & filter states
   const [userSearch, setUserSearch] = useState('');
@@ -1033,6 +1037,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <Plus className="w-4 h-4" />
             Crear Capacitación
           </button>
+          {onSeedFirestore && (
+            <button
+              type="button"
+              onClick={onSeedFirestore}
+              disabled={isSeedingFirestore}
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 hover:text-emerald-200 text-xs font-bold rounded-xl border border-slate-700 shadow-md transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Inicializar o sincronizar catálogo y datos base en Firestore"
+            >
+              <RefreshCw className={`w-4 h-4 ${isSeedingFirestore ? 'animate-spin' : ''}`} />
+              <span>{isSeedingFirestore ? 'Sincronizando...' : 'Sincronizar Datos en Firestore'}</span>
+            </button>
+          )}
           {onOpenPasswordRecovery && (
             <button
               onClick={() => onOpenPasswordRecovery('optimuntalent@gmail.com', 'ADMIN')}
