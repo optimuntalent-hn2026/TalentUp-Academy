@@ -236,6 +236,7 @@ Atentamente,
 LIC. HÉCTOR J. SUAZO
 Gerente General & Dirección Académica
 TalentUp Academy by Optimun Talent - Desarrollo y Talento Humano
+Plataforma Oficial: https://talentup-academy.netlify.app/
 WhatsApp Oficial: +504 8790-1466
 Correo: optimuntalent@gmail.com`,
     },
@@ -277,7 +278,8 @@ A continuación compartimos el detalle oficial de nuestros Periodos de Acceso y 
 ¿Desea recibir una cotización formal prediseñada adaptada a la cantidad de colaboradores de su empresa? Responda a este correo o escríbanos a nuestro WhatsApp oficial (+504 8790-1466).
 
 Atentamente,
-TalentUp Academy by Optimun Talent`,
+TalentUp Academy by Optimun Talent
+Plataforma: https://talentup-academy.netlify.app/`,
     },
     DEMO_INVITATION: {
       name: 'Invitación a Demostración Gratuita de 4 Días (3 Cursos)',
@@ -298,6 +300,7 @@ Sin compromisos ni costos de instalación. Simplemente indíquenos los 3 temas d
 
 Atentamente,
 Dirección Académica | TalentUp Academy by Optimun Talent
+Plataforma: https://talentup-academy.netlify.app/
 WhatsApp: +504 8790-1466`,
     },
     NEW_COURSES: {
@@ -318,7 +321,8 @@ Todos nuestros cursos incluyen diploma digital con código QR de verificación c
 Le invitamos a ingresar a la plataforma o solicitar la asignación de estas nuevas capacitaciones a sus colaboradores.
 
 Cordialmente,
-TalentUp Academy by Optimun Talent`,
+TalentUp Academy by Optimun Talent
+https://talentup-academy.netlify.app/`,
     },
     CUSTOM: {
       name: 'Plantilla en Blanco / Personalizada',

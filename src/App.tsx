@@ -57,7 +57,7 @@ import {
   subscribeTrainingRequestsAdmin,
   seedLmsCatalogAndDemoData,
 } from './services/firestoreLmsService';
-import { sendAutomatedEmail, EmailTemplateParams } from './services/emailService';
+import { sendAutomatedEmail, EmailTemplateParams, PLATFORM_URL } from './services/emailService';
 import { Award, Download, BookOpen, CheckCircle2, AlertCircle, LogIn, Lock, ShieldCheck, KeyRound, X } from 'lucide-react';
 
 // Helper to check whether current URL corresponds to the isolated Admin portal (/admin)
@@ -271,7 +271,7 @@ export default function App() {
                 to_email: resolvedUser.email,
                 user_name: resolvedUser.name,
                 subject: '¡Bienvenido(a) a TalentUp Academy by Optimun Talent! Registro Completado',
-                message: `Hola ${resolvedUser.name},\n\nTu registro en TalentUp Academy by Optimun Talent se completó exitosamente con el correo ${resolvedUser.email}.\n\nYa puedes acceder al campus virtual, explorar tus capacitaciones asignadas, rendir evaluaciones en línea y descargar tus diplomas oficiales con código QR.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+                message: `Hola ${resolvedUser.name},\n\nTu registro en TalentUp Academy by Optimun Talent se completó exitosamente con el correo ${resolvedUser.email}.\n\nYa puedes acceder al campus virtual, explorar tus capacitaciones asignadas, rendir evaluaciones en línea y descargar tus diplomas oficiales con código QR.\n\nIngresa a la plataforma aquí: ${PLATFORM_URL}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
               },
               `Correo de bienvenida enviado a ${resolvedUser.email}.`,
               'Registro completado, pero no se pudo enviar el correo de bienvenida'
@@ -528,7 +528,7 @@ export default function App() {
             to_email: resolvedUser.email,
             user_name: resolvedUser.name,
             subject: '¡Bienvenido(a) a TalentUp Academy by Optimun Talent! Registro Completado',
-            message: `Hola ${resolvedUser.name},\n\nTu registro en TalentUp Academy by Optimun Talent se completó exitosamente con el correo ${resolvedUser.email}.\n\nYa puedes ingresar a tus cursos virtuales y obtener tus diplomas oficiales.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+            message: `Hola ${resolvedUser.name},\n\nTu registro en TalentUp Academy by Optimun Talent se completó exitosamente con el correo ${resolvedUser.email}.\n\nYa puedes ingresar a tus cursos virtuales y obtener tus diplomas oficiales.\n\nIngresa a la plataforma aquí: ${PLATFORM_URL}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
           },
           `Correo de bienvenida enviado a ${resolvedUser.email}.`,
           'Registro completado, pero no se pudo enviar el correo de bienvenida'
@@ -672,7 +672,7 @@ export default function App() {
           to_email: newCompany.email,
           user_name: newCompany.contactName || newCompany.name,
           subject: `Acceso Demo Corporativa Activado (4 Días): ${newCompany.name} - TalentUp Academy`,
-          message: `Estimado(a) ${newCompany.contactName || newCompany.name},\n\nHemos habilitado el acceso de Demostración Corporativa (4 días / ${newCompany.assignedCourseIds.length} capacitaciones oficiales) para ${newCompany.name}.\n\nDatos de acceso al Portal de Empresas:\n• Correo: ${newCompany.email}\n• Vigencia hasta: ${newCompany.accessExpiresAt || '4 días a partir de hoy'}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+          message: `Estimado(a) ${newCompany.contactName || newCompany.name},\n\nHemos habilitado el acceso de Demostración Corporativa (4 días / ${newCompany.assignedCourseIds.length} capacitaciones oficiales) para ${newCompany.name}.\n\nDatos de acceso al Portal de Empresas:\n• Enlace de la plataforma: ${PLATFORM_URL}\n• Correo: ${newCompany.email}\n• Vigencia hasta: ${newCompany.accessExpiresAt || '4 días a partir de hoy'}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
         },
         `Correo de activación Demo enviado a ${newCompany.email}.`,
         'Demo creada, pero falló el envío del correo de notificación'
@@ -698,7 +698,7 @@ export default function App() {
         to_email: companyWithAllCourses.email,
         user_name: companyWithAllCourses.contactName || companyWithAllCourses.name,
         subject: `Bienvenida Corporativa: Portal de Empresas Habilitado para ${companyWithAllCourses.name}`,
-        message: `Estimado(a) ${companyWithAllCourses.contactName || companyWithAllCourses.name},\n\nLa cuenta corporativa de ${companyWithAllCourses.name} ha sido dada de alta en TalentUp Academy by Optimun Talent con acceso a ${companyWithAllCourses.assignedCourseIds.length} capacitaciones y hasta ${companyWithAllCourses.maxCollaborators} colaboradores.\n\nCorreo de ingreso: ${companyWithAllCourses.email}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+        message: `Estimado(a) ${companyWithAllCourses.contactName || companyWithAllCourses.name},\n\nLa cuenta corporativa de ${companyWithAllCourses.name} ha sido dada de alta en TalentUp Academy by Optimun Talent con acceso a ${companyWithAllCourses.assignedCourseIds.length} capacitaciones y hasta ${companyWithAllCourses.maxCollaborators} colaboradores.\n\n• Enlace de la plataforma: ${PLATFORM_URL}\n• Correo de ingreso: ${companyWithAllCourses.email}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
       },
       `Correo de bienvenida corporativa enviado a ${companyWithAllCourses.email}.`,
       'Empresa registrada, pero falló el envío del correo de bienvenida'
@@ -796,7 +796,7 @@ export default function App() {
             to_email: recipientEmail,
             user_name: fullReq.requestedBy,
             subject: `Confirmación de Solicitud Recibida: ${fullReq.topic} - TalentUp Academy`,
-            message: `Hola ${fullReq.requestedBy},\n\nHemos recibido correctamente tu solicitud para "${fullReq.companyName}" en TalentUp Academy by Optimun Talent.\n\nResumen de tu solicitud:\n• Asunto / Programa: ${fullReq.topic}\n• Colaboradores estimados: ${fullReq.estimatedLearners}\n• Categoría: ${fullReq.category}\n• Fecha de registro: ${fullReq.createdAt}\n\nNuestro equipo académico y el Usuario Maestro revisarán tu requerimiento y se pondrán en contacto contigo a la brevedad.\n\nAtentamente,\nTalentUp Academy by Optimun Talent\nWhatsApp: +504 8790-1466`,
+            message: `Hola ${fullReq.requestedBy},\n\nHemos recibido correctamente tu solicitud para "${fullReq.companyName}" en TalentUp Academy by Optimun Talent.\n\nResumen de tu solicitud:\n• Asunto / Programa: ${fullReq.topic}\n• Colaboradores estimados: ${fullReq.estimatedLearners}\n• Categoría: ${fullReq.category}\n• Fecha de registro: ${fullReq.createdAt}\n\nPuedes visitar nuestra plataforma en: ${PLATFORM_URL}\n\nNuestro equipo académico y el Usuario Maestro revisarán tu requerimiento y se pondrán en contacto contigo a la brevedad.\n\nAtentamente,\nTalentUp Academy by Optimun Talent\nWhatsApp: +504 8790-1466`,
           },
           `Correo de confirmación enviado a ${recipientEmail}.`,
           'Solicitud guardada, pero hubo un error al enviar el correo de confirmación'
@@ -896,7 +896,7 @@ export default function App() {
           to_email: recipientEmail,
           user_name: enriched.studentName || targetUser?.name || 'Estudiante',
           subject: `¡Felicidades! Has finalizado y aprobado "${enriched.courseTitle}" (${enriched.certificateCode})`,
-          message: `¡Felicidades ${enriched.studentName}!\n\nHas completado satisfactoriamente el programa "${enriched.courseTitle}" en TalentUp Academy by Optimun Talent.\n\nResumen de acreditación:\n• Calificación obtenida: ${enriched.score} / 100 pts\n• Carga horaria: ${enriched.durationHours} horas pedagógicas\n• Código de verificación del diploma: ${enriched.certificateCode}\n• Instructor: ${enriched.instructorName}\n• Fecha de emisión: ${enriched.issueDate}\n\nYa puedes visualizar y descargar tu diploma oficial en PDF desde tu portal de estudiante.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+          message: `¡Felicidades ${enriched.studentName}!\n\nHas completado satisfactoriamente el programa "${enriched.courseTitle}" en TalentUp Academy by Optimun Talent.\n\nResumen de acreditación:\n• Calificación obtenida: ${enriched.score} / 100 pts\n• Carga horaria: ${enriched.durationHours} horas pedagógicas\n• Código de verificación del diploma: ${enriched.certificateCode}\n• Instructor: ${enriched.instructorName}\n• Fecha de emisión: ${enriched.issueDate}\n\nYa puedes visualizar y descargar tu diploma oficial en PDF ingresando a tu portal de estudiante: ${PLATFORM_URL}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
         },
         `Correo de felicitación y acreditación enviado a ${recipientEmail}.`,
         'Diploma emitido, pero hubo un error al enviar el correo de confirmación'
@@ -919,7 +919,7 @@ export default function App() {
           to_email: newUser.email,
           user_name: newUser.name,
           subject: '¡Tu acceso a TalentUp Academy by Optimun Talent ha sido habilitado!',
-          message: `Hola ${newUser.name},\n\nTe damos la bienvenida a TalentUp Academy by Optimun Talent. Tu cuenta de colaborador/estudiante ha sido registrada exitosamente.\n\nDatos de ingreso:\n• Correo registrado: ${newUser.email}${newUser.temporaryPassword ? `\n• Contraseña temporal: ${newUser.temporaryPassword}` : ''}${newUser.companyName ? `\n• Organización: ${newUser.companyName}` : ''}${newUser.accessExpiresAt ? `\n• Vigencia de acceso hasta: ${newUser.accessExpiresAt}` : ''}\n\nYa puedes iniciar sesión en el Portal de Estudiantes para comenzar tus capacitaciones.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+          message: `Hola ${newUser.name},\n\nTe damos la bienvenida a TalentUp Academy by Optimun Talent. Tu cuenta de colaborador/estudiante ha sido registrada exitosamente.\n\nDatos de ingreso:\n• Enlace de acceso a la plataforma: ${PLATFORM_URL}\n• Correo registrado: ${newUser.email}${newUser.temporaryPassword ? `\n• Contraseña temporal: ${newUser.temporaryPassword}` : ''}${newUser.companyName ? `\n• Organización: ${newUser.companyName}` : ''}${newUser.accessExpiresAt ? `\n• Vigencia de acceso hasta: ${newUser.accessExpiresAt}` : ''}\n\nYa puedes iniciar sesión en el Portal de Estudiantes para comenzar tus capacitaciones.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
         },
         `Correo de bienvenida y credenciales enviado a ${newUser.email}.`,
         'Usuario registrado, pero hubo un error al enviar el correo de bienvenida'

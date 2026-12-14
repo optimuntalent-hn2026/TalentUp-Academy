@@ -39,7 +39,7 @@ import {
   createReminderLogsBatch,
   ReminderLogEntry,
 } from '../services/firestoreLmsService';
-import { sendAutomatedEmail } from '../services/emailService';
+import { sendAutomatedEmail, PLATFORM_URL } from '../services/emailService';
 
 export interface SentReminderRecord {
   id: string;
@@ -350,6 +350,7 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
       const message = `Estimado/a ${item.name},\n\n` +
         `Te recordamos desde TalentUp Academy by Optimun Talent que tu membresía (${formatAccessPeriodLabel(item.accessDuration)}) vence el ${formatSpanishDate(item.accessExpiresAt)} (${item.daysRemaining} días restantes).\n\n` +
         `${emailCustomNote}\n\n` +
+        `Ingresa a la plataforma en: ${PLATFORM_URL}\n\n` +
         `Atentamente,\nDirección Académica | TalentUp Academy by Optimun Talent\nWhatsApp: +504 8790-1466`;
 
       try {
@@ -429,6 +430,7 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
     const message = `Estimado/a ${entry.name},\n\n` +
       `Te contactamos de TalentUp Academy by Optimun Talent para recordarte que tu acceso (${formatAccessPeriodLabel(entry.accessDuration)}) tiene fecha límite el ${formatSpanishDate(entry.accessExpiresAt)} (${entry.daysRemaining} días restantes).\n\n` +
       `${emailCustomNote}\n\n` +
+      `Ingresa a la plataforma en: ${PLATFORM_URL}\n\n` +
       `Atentamente,\nDirección Académica | TalentUp Academy by Optimun Talent\nWhatsApp: +504 8790-1466`;
 
     try {

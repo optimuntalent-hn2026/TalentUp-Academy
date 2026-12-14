@@ -2425,6 +2425,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <option value="Recursos Humanos & Talento">Recursos Humanos & Talento</option>
                   <option value="Ventas & Expansión B2B">Ventas & Expansión B2B</option>
                   <option value="Operaciones & Logística">Operaciones & Logística</option>
+                  <option value="Mantenimiento">Mantenimiento</option>
+                  <option value="Producción">Producción</option>
+                  <option value="Ingeniería">Ingeniería</option>
+                  <option value="Otro">Otro</option>
                 </select>
               </div>
 

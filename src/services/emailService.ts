@@ -3,6 +3,7 @@ import emailjs from '@emailjs/browser';
 export const EMAILJS_SERVICE_ID = 'service_jn3ty0z';
 export const EMAILJS_TEMPLATE_ID = 'template_1jo57yf';
 export const EMAILJS_PUBLIC_KEY = 'obc3VNdGfFgw8pKwb';
+export const PLATFORM_URL = 'https://talentup-academy.netlify.app/';
 
 emailjs.init({
   publicKey: EMAILJS_PUBLIC_KEY,
@@ -35,11 +36,16 @@ export async function sendAutomatedEmail(
     };
   }
 
+  const rawMessage = (params.message || '').trim();
+  const messageWithUrl = rawMessage.includes('talentup-academy.netlify.app')
+    ? rawMessage
+    : `${rawMessage}\n\nIngresa a la plataforma en: ${PLATFORM_URL}`;
+
   const templateParams: Record<string, string> = {
     to_email: cleanEmail,
     user_name: (params.user_name || '').trim() || 'Usuario',
     subject: (params.subject || '').trim() || 'Notificación de TalentUp Academy by Optimun Talent',
-    message: (params.message || '').trim(),
+    message: messageWithUrl,
   };
 
   try {
