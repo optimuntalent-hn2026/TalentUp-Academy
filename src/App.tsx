@@ -57,7 +57,8 @@ import {
   subscribeTrainingRequestsAdmin,
   seedLmsCatalogAndDemoData,
 } from './services/firestoreLmsService';
-import { Award, Download, BookOpen, CheckCircle2, AlertCircle, LogIn, Lock, ShieldCheck, KeyRound } from 'lucide-react';
+import { sendAutomatedEmail, EmailTemplateParams } from './services/emailService';
+import { Award, Download, BookOpen, CheckCircle2, AlertCircle, LogIn, Lock, ShieldCheck, KeyRound, X } from 'lucide-react';
 
 // Helper to check whether current URL corresponds to the isolated Admin portal (/admin)
 const checkIsAdminUrl = (): boolean => {
@@ -112,8 +113,10 @@ export default function App() {
   const [activeModalCourse, setActiveModalCourse] = useState<Course | null>(null);
   const [selectedAppDiplomaCert, setSelectedAppDiplomaCert] = useState<Certificate | null>(null);
 
-  // Quick feedback toast
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Quick feedback toast (supports success & error states)
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const welcomedUserIdsRef = useRef<Set<string>>(new Set());
   const [isSeedingFirestore, setIsSeedingFirestore] = useState<boolean>(false);
   const syncedCourseIdsRef = useRef<Set<string>>(new Set());
 
@@ -125,9 +128,36 @@ export default function App() {
     signOutFirebase,
   } = useFirebase();
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message: msg, type });
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => setToast(null), 5000);
+  };
+
+  // Non-blocking EmailJS helper with try/catch and on-screen notification
+  const dispatchAutomatedEmailWithNotification = async (
+    params: EmailTemplateParams,
+    successToast: string,
+    errorPrefix: string
+  ) => {
+    try {
+      const result = await sendAutomatedEmail(params);
+      if (result.success) {
+        showToast(successToast, 'success');
+      } else {
+        showToast(
+          `${errorPrefix}: ${result.error || 'Error al enviar correo con EmailJS.'}`,
+          'error'
+        );
+      }
+    } catch (err: any) {
+      showToast(
+        `${errorPrefix}: ${err?.message || 'Error inesperado al enviar correo.'}`,
+        'error'
+      );
+    }
   };
 
   // Load public catalog & institutional diploma design from Firestore on startup
@@ -231,8 +261,22 @@ export default function App() {
         firebaseUser.photoURL || '',
         publishedIds
       )
-        .then(async ({ user: resolvedUser, matchedCompany }) => {
+        .then(async ({ user: resolvedUser, matchedCompany, isNewUser }) => {
           if (cancelled) return;
+
+          if (isNewUser && resolvedUser.email && !welcomedUserIdsRef.current.has(resolvedUser.id)) {
+            welcomedUserIdsRef.current.add(resolvedUser.id);
+            void dispatchAutomatedEmailWithNotification(
+              {
+                to_email: resolvedUser.email,
+                user_name: resolvedUser.name,
+                subject: '¡Bienvenido(a) a TalentUp Academy by Optimun Talent! Registro Completado',
+                message: `Hola ${resolvedUser.name},\n\nTu registro en TalentUp Academy by Optimun Talent se completó exitosamente con el correo ${resolvedUser.email}.\n\nYa puedes acceder al campus virtual, explorar tus capacitaciones asignadas, rendir evaluaciones en línea y descargar tus diplomas oficiales con código QR.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+              },
+              `Correo de bienvenida enviado a ${resolvedUser.email}.`,
+              'Registro completado, pero no se pudo enviar el correo de bienvenida'
+            );
+          }
 
           if (resolvedUser.role === 'COMPANY' && matchedCompany && matchedCompany.status === 'ACTIVE') {
             setCompanies((prev) => {
@@ -460,7 +504,7 @@ export default function App() {
 
     try {
       const publishedIds = courses.filter((c) => c.isPublished).map((c) => c.id);
-      const { user: resolvedUser } = await resolveOrCreateUserForGoogleAuth(
+      const { user: resolvedUser, isNewUser } = await resolveOrCreateUserForGoogleAuth(
         signedUser.uid,
         signedUser.email,
         signedUser.displayName || '',
@@ -469,7 +513,7 @@ export default function App() {
       );
       if (resolvedUser.status === 'INACTIVE') {
         await signOutFirebase();
-        showToast('Tu cuenta se encuentra temporalmente inactiva. Contacta al Administrador Maestro.');
+        showToast('Tu cuenta se encuentra temporalmente inactiva. Contacta al Administrador Maestro.', 'error');
         return;
       }
       setUsers((prev) => {
@@ -477,9 +521,22 @@ export default function App() {
         return exists ? prev.map((u) => (u.id === resolvedUser.id ? resolvedUser : u)) : [resolvedUser, ...prev];
       });
       handleStudentLoginSuccess(resolvedUser);
+      if (isNewUser && resolvedUser.email && !welcomedUserIdsRef.current.has(resolvedUser.id)) {
+        welcomedUserIdsRef.current.add(resolvedUser.id);
+        void dispatchAutomatedEmailWithNotification(
+          {
+            to_email: resolvedUser.email,
+            user_name: resolvedUser.name,
+            subject: '¡Bienvenido(a) a TalentUp Academy by Optimun Talent! Registro Completado',
+            message: `Hola ${resolvedUser.name},\n\nTu registro en TalentUp Academy by Optimun Talent se completó exitosamente con el correo ${resolvedUser.email}.\n\nYa puedes ingresar a tus cursos virtuales y obtener tus diplomas oficiales.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+          },
+          `Correo de bienvenida enviado a ${resolvedUser.email}.`,
+          'Registro completado, pero no se pudo enviar el correo de bienvenida'
+        );
+      }
     } catch (err) {
       console.error('Error signing in student with Google:', err);
-      showToast('No se pudo completar el inicio de sesión con Google.');
+      showToast('No se pudo completar el inicio de sesión con Google.', 'error');
     }
   };
 
@@ -610,6 +667,16 @@ export default function App() {
         );
       }
       showToast(`Demostración para "${newCompany.name}" creada exitosamente (4 días, ${newCompany.assignedCourseIds.length} cursos).`);
+      void dispatchAutomatedEmailWithNotification(
+        {
+          to_email: newCompany.email,
+          user_name: newCompany.contactName || newCompany.name,
+          subject: `Acceso Demo Corporativa Activado (4 Días): ${newCompany.name} - TalentUp Academy`,
+          message: `Estimado(a) ${newCompany.contactName || newCompany.name},\n\nHemos habilitado el acceso de Demostración Corporativa (4 días / ${newCompany.assignedCourseIds.length} capacitaciones oficiales) para ${newCompany.name}.\n\nDatos de acceso al Portal de Empresas:\n• Correo: ${newCompany.email}\n• Vigencia hasta: ${newCompany.accessExpiresAt || '4 días a partir de hoy'}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+        },
+        `Correo de activación Demo enviado a ${newCompany.email}.`,
+        'Demo creada, pero falló el envío del correo de notificación'
+      );
       return;
     }
 
@@ -626,6 +693,16 @@ export default function App() {
       );
     }
     showToast(`Empresa "${newCompany.name}" registrada con acceso automático a todas las capacitaciones.`);
+    void dispatchAutomatedEmailWithNotification(
+      {
+        to_email: companyWithAllCourses.email,
+        user_name: companyWithAllCourses.contactName || companyWithAllCourses.name,
+        subject: `Bienvenida Corporativa: Portal de Empresas Habilitado para ${companyWithAllCourses.name}`,
+        message: `Estimado(a) ${companyWithAllCourses.contactName || companyWithAllCourses.name},\n\nLa cuenta corporativa de ${companyWithAllCourses.name} ha sido dada de alta en TalentUp Academy by Optimun Talent con acceso a ${companyWithAllCourses.assignedCourseIds.length} capacitaciones y hasta ${companyWithAllCourses.maxCollaborators} colaboradores.\n\nCorreo de ingreso: ${companyWithAllCourses.email}\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+      },
+      `Correo de bienvenida corporativa enviado a ${companyWithAllCourses.email}.`,
+      'Empresa registrada, pero falló el envío del correo de bienvenida'
+    );
   };
 
   const handleUpdateCompany = (updatedCompany: Company) => {
@@ -711,10 +788,24 @@ export default function App() {
       await createTrainingRequestDoc(fullReq, activeFbUser.uid);
       setTrainingRequests(prev => [fullReq, ...prev]);
       showToast(`¡Solicitud para "${fullReq.companyName}" enviada y guardada con éxito!`);
+
+      const recipientEmail = (req.contactEmail || activeFbUser.email || '').trim();
+      if (recipientEmail) {
+        void dispatchAutomatedEmailWithNotification(
+          {
+            to_email: recipientEmail,
+            user_name: fullReq.requestedBy,
+            subject: `Confirmación de Solicitud Recibida: ${fullReq.topic} - TalentUp Academy`,
+            message: `Hola ${fullReq.requestedBy},\n\nHemos recibido correctamente tu solicitud para "${fullReq.companyName}" en TalentUp Academy by Optimun Talent.\n\nResumen de tu solicitud:\n• Asunto / Programa: ${fullReq.topic}\n• Colaboradores estimados: ${fullReq.estimatedLearners}\n• Categoría: ${fullReq.category}\n• Fecha de registro: ${fullReq.createdAt}\n\nNuestro equipo académico y el Usuario Maestro revisarán tu requerimiento y se pondrán en contacto contigo a la brevedad.\n\nAtentamente,\nTalentUp Academy by Optimun Talent\nWhatsApp: +504 8790-1466`,
+          },
+          `Correo de confirmación enviado a ${recipientEmail}.`,
+          'Solicitud guardada, pero hubo un error al enviar el correo de confirmación'
+        );
+      }
       return true;
     } catch (err) {
       console.error('Error creating training request in Firestore:', err);
-      showToast('No se pudo guardar la solicitud en la nube. Intenta nuevamente.');
+      showToast('No se pudo guardar la solicitud en la nube. Intenta nuevamente.', 'error');
       return false;
     }
   };
@@ -780,12 +871,13 @@ export default function App() {
     }
   };
 
-  // Issue new certificate
+  // Issue new certificate & send automated completion email without blocking UI
   const handleIssueCertificate = (newCert: Certificate) => {
-    const targetUser = users.find((u) => u.id === newCert.userId) || activeStudentUser;
+    const targetUser = users.find((u) => u.id === newCert.userId) || activeStudentUser || currentUser;
+    const recipientEmail = (newCert.studentEmail || targetUser?.email || firebaseUser?.email || '').trim();
     const enriched: Certificate = {
       ...newCert,
-      studentEmail: newCert.studentEmail || targetUser?.email?.toLowerCase(),
+      studentEmail: recipientEmail.toLowerCase() || undefined,
       companyId: newCert.companyId || targetUser?.companyId,
       ownerUid: newCert.ownerUid || targetUser?.ownerUid || (firebaseUser?.uid === newCert.userId ? firebaseUser.uid : undefined),
     };
@@ -797,6 +889,19 @@ export default function App() {
       );
     }
     showToast(`¡Certificado oficial ${enriched.certificateCode} emitido con éxito!`);
+
+    if (recipientEmail) {
+      void dispatchAutomatedEmailWithNotification(
+        {
+          to_email: recipientEmail,
+          user_name: enriched.studentName || targetUser?.name || 'Estudiante',
+          subject: `¡Felicidades! Has finalizado y aprobado "${enriched.courseTitle}" (${enriched.certificateCode})`,
+          message: `¡Felicidades ${enriched.studentName}!\n\nHas completado satisfactoriamente el programa "${enriched.courseTitle}" en TalentUp Academy by Optimun Talent.\n\nResumen de acreditación:\n• Calificación obtenida: ${enriched.score} / 100 pts\n• Carga horaria: ${enriched.durationHours} horas pedagógicas\n• Código de verificación del diploma: ${enriched.certificateCode}\n• Instructor: ${enriched.instructorName}\n• Fecha de emisión: ${enriched.issueDate}\n\nYa puedes visualizar y descargar tu diploma oficial en PDF desde tu portal de estudiante.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+        },
+        `Correo de felicitación y acreditación enviado a ${recipientEmail}.`,
+        'Diploma emitido, pero hubo un error al enviar el correo de confirmación'
+      );
+    }
   };
 
   // User (Student) Handlers
@@ -808,6 +913,18 @@ export default function App() {
       );
     }
     showToast(`Usuario ${newUser.name} dado de alta con credenciales generadas.`);
+    if (newUser.email) {
+      void dispatchAutomatedEmailWithNotification(
+        {
+          to_email: newUser.email,
+          user_name: newUser.name,
+          subject: '¡Tu acceso a TalentUp Academy by Optimun Talent ha sido habilitado!',
+          message: `Hola ${newUser.name},\n\nTe damos la bienvenida a TalentUp Academy by Optimun Talent. Tu cuenta de colaborador/estudiante ha sido registrada exitosamente.\n\nDatos de ingreso:\n• Correo registrado: ${newUser.email}${newUser.temporaryPassword ? `\n• Contraseña temporal: ${newUser.temporaryPassword}` : ''}${newUser.companyName ? `\n• Organización: ${newUser.companyName}` : ''}${newUser.accessExpiresAt ? `\n• Vigencia de acceso hasta: ${newUser.accessExpiresAt}` : ''}\n\nYa puedes iniciar sesión en el Portal de Estudiantes para comenzar tus capacitaciones.\n\nAtentamente,\nDirección Académica | TalentUp Academy by Optimun Talent`,
+        },
+        `Correo de bienvenida y credenciales enviado a ${newUser.email}.`,
+        'Usuario registrado, pero hubo un error al enviar el correo de bienvenida'
+      );
+    }
   };
 
   const handleUpdateUser = (updatedUser: User) => {
@@ -933,11 +1050,31 @@ export default function App() {
         onLogoutAdmin={handleAdminLogout}
       />
 
-      {/* Floating Notification Toast */}
-      {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2.5 text-xs font-semibold animate-bounce">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toastMessage}</span>
+      {/* Floating Notification Toast (Success & Error) */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-2xl border flex items-center gap-2.5 text-xs font-semibold max-w-md animate-fadeIn ${
+            toast.type === 'error'
+              ? 'bg-rose-950 text-rose-50 border-rose-700'
+              : 'bg-slate-900 text-white border-slate-700'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
+          <span className="flex-1">{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-0.5 text-slate-400 hover:text-white cursor-pointer shrink-0"
+            aria-label="Cerrar notificación"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -989,6 +1126,7 @@ export default function App() {
               onOpenPasswordRecovery={(email, role) => handleOpenPasswordRecovery(email, role || 'ADMIN')}
               onSeedFirestore={isVerifiedAdminUser ? handleSeedFirestore : undefined}
               isSeedingFirestore={isSeedingFirestore}
+              onNotifyToast={showToast}
             />
           )
         ) : (

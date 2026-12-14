@@ -119,6 +119,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const newReq: Partial<TrainingRequest> = {
       companyName: demoCompName.trim(),
       requestedBy: `${demoContactName.trim()} (${demoContactRole.trim() || 'Solicitante Demo'})`,
+      contactEmail: demoContactEmail.trim(),
+      contactPhone: demoContactPhone.trim(),
       topic: `DEMO 4 DÍAS (3 CURSOS): ${demoCompName.trim()}`,
       category: 'Liderazgo',
       targetAudience: `Equipo de Demostración (${demoEstimatedLearners} colaboradores)`,
@@ -173,6 +175,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const newReq: Partial<TrainingRequest> = {
       companyName: companyName.trim(),
       requestedBy: contactName.trim() || companyName.trim(),
+      contactEmail: contactEmail.trim(),
+      contactPhone: contactPhone.trim(),
       topic: topic.trim(),
       category: category,
       targetAudience: 'Colaboradores de la Empresa',

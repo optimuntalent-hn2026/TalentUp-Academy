@@ -175,6 +175,7 @@ interface AdminDashboardProps {
   onOpenPasswordRecovery?: (email?: string, role?: UserRole) => void;
   onSeedFirestore?: () => Promise<void>;
   isSeedingFirestore?: boolean;
+  onNotifyToast?: (msg: string, type?: 'success' | 'error') => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -204,6 +205,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOpenPasswordRecovery,
   onSeedFirestore,
   isSeedingFirestore = false,
+  onNotifyToast,
 }) => {
   // Search & filter states
   const [userSearch, setUserSearch] = useState('');
@@ -1348,6 +1350,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onUpdateUser={onUpdateUser}
             onUpdateCompany={onUpdateCompany}
             initialFilter="STUDENTS"
+            onNotifyToast={onNotifyToast}
           />
 
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1548,6 +1551,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onUpdateUser={onUpdateUser}
             onUpdateCompany={onUpdateCompany}
             initialFilter="COMPANIES"
+            onNotifyToast={onNotifyToast}
           />
 
           {/* Top Quick Stats for Companies */}
@@ -2146,6 +2150,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onUpdateUser={onUpdateUser}
             onUpdateCompany={onUpdateCompany}
             initialFilter="CRITICAL_10_DAYS"
+            onNotifyToast={onNotifyToast}
           />
         </div>
       )}
@@ -2353,6 +2358,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             setQuoteTargetCompanyId(comp.id);
             onSubtabChange('admin-quotes');
           }}
+          onNotifyToast={onNotifyToast}
         />
       )}
 
@@ -2362,6 +2368,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           companies={companies}
           courses={courses}
           initialSelectedCompanyId={quoteTargetCompanyId}
+          onNotifyToast={onNotifyToast}
         />
       )}
 

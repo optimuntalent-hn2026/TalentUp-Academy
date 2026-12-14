@@ -39,6 +39,7 @@ import {
   createReminderLogsBatch,
   ReminderLogEntry,
 } from '../services/firestoreLmsService';
+import { sendAutomatedEmail } from '../services/emailService';
 
 export interface SentReminderRecord {
   id: string;
@@ -61,7 +62,7 @@ interface ExpiringAccessManagerProps {
   onUpdateCompany?: (company: Company) => void;
   initialFilter?: 'ALL' | 'STUDENTS' | 'COMPANIES' | 'CRITICAL_10_DAYS';
   compact?: boolean;
-  onNotifyToast?: (msg: string) => void;
+  onNotifyToast?: (msg: string, type?: 'success' | 'error') => void;
 }
 
 export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
@@ -298,8 +299,7 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
   };
 
   // Run automatic batch dispatch for all accounts with <= 10 days left
-  const handleRunAutomaticDispatch = (isSilent = false) => {
-    const nowISO = new Date().toISOString();
+  const handleRunAutomaticDispatch = async (isSilent = false) => {
     const formattedDate = new Date().toLocaleString('es-ES', { 
       day: 'numeric', 
       month: 'short', 
@@ -319,7 +319,7 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
 
     if (pendingCritical.length === 0) {
       if (!isSilent && onNotifyToast) {
-        onNotifyToast('Todos los usuarios y empresas que vencen en los próximos 10 días ya tienen su recordatorio al día.');
+        onNotifyToast('Todos los usuarios y empresas que vencen en los próximos 10 días ya tienen su recordatorio al día.', 'success');
       }
       return;
     }
@@ -341,10 +341,48 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
     const updatedLog = [...newRecords, ...sentReminders];
     saveSentReminders(updatedLog, newRecords);
 
-    if (onNotifyToast) {
-      onNotifyToast(
-        `¡Envío automático completado! Se han despachado ${pendingCritical.length} correos de recordatorio para renovar a cuentas que vencen en ≤ 10 días.`
-      );
+    let sentOk = 0;
+    let sentFail = 0;
+    let lastError = '';
+
+    for (const item of pendingCritical) {
+      const subject = emailSubjectTemplate.replace('{DIAS}', String(item.daysRemaining));
+      const message = `Estimado/a ${item.name},\n\n` +
+        `Te recordamos desde TalentUp Academy by Optimun Talent que tu membresía (${formatAccessPeriodLabel(item.accessDuration)}) vence el ${formatSpanishDate(item.accessExpiresAt)} (${item.daysRemaining} días restantes).\n\n` +
+        `${emailCustomNote}\n\n` +
+        `Atentamente,\nDirección Académica | TalentUp Academy by Optimun Talent\nWhatsApp: +504 8790-1466`;
+
+      try {
+        const res = await sendAutomatedEmail({
+          to_email: item.email,
+          user_name: item.name,
+          subject,
+          message,
+        });
+        if (res.success) {
+          sentOk += 1;
+        } else {
+          sentFail += 1;
+          lastError = res.error || 'Error al enviar';
+        }
+      } catch (err: any) {
+        sentFail += 1;
+        lastError = err?.message || 'Error inesperado';
+      }
+    }
+
+    if (onNotifyToast && !isSilent) {
+      if (sentFail === 0) {
+        onNotifyToast(
+          `¡Envío automático completado! Se enviaron ${sentOk} correos de recordatorio por EmailJS.`,
+          'success'
+        );
+      } else {
+        onNotifyToast(
+          `Recordatorios procesados (${sentOk} enviados, ${sentFail} con error: ${lastError}).`,
+          'error'
+        );
+      }
     }
   };
 
@@ -355,13 +393,13 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
       const unnotified = critical10DaysEntries.filter(item => !getLatestSentReminder(item.id));
       if (unnotified.length > 0) {
         // Auto-run silently
-        handleRunAutomaticDispatch(true);
+        void handleRunAutomaticDispatch(true);
       }
     }
   }, [isAutoReminderActive]);
 
   // Send single reminder email
-  const handleSendSingleEmail = (entry: typeof allExpiringEntries[0]) => {
+  const handleSendSingleEmail = async (entry: typeof allExpiringEntries[0]) => {
     const formattedDate = new Date().toLocaleString('es-ES', { 
       day: 'numeric', 
       month: 'short', 
@@ -387,8 +425,28 @@ export const ExpiringAccessManager: React.FC<ExpiringAccessManagerProps> = ({
     saveSentReminders([record, ...sentReminders], [record]);
     setPreviewEmailTarget(null);
 
-    if (onNotifyToast) {
-      onNotifyToast(`Correo de recordatorio de renovación enviado con éxito a ${entry.email}.`);
+    const subject = emailSubjectTemplate.replace('{DIAS}', String(entry.daysRemaining));
+    const message = `Estimado/a ${entry.name},\n\n` +
+      `Te contactamos de TalentUp Academy by Optimun Talent para recordarte que tu acceso (${formatAccessPeriodLabel(entry.accessDuration)}) tiene fecha límite el ${formatSpanishDate(entry.accessExpiresAt)} (${entry.daysRemaining} días restantes).\n\n` +
+      `${emailCustomNote}\n\n` +
+      `Atentamente,\nDirección Académica | TalentUp Academy by Optimun Talent\nWhatsApp: +504 8790-1466`;
+
+    try {
+      const res = await sendAutomatedEmail({
+        to_email: entry.email,
+        user_name: entry.name,
+        subject,
+        message,
+      });
+      if (onNotifyToast) {
+        if (res.success) {
+          onNotifyToast(`Correo de recordatorio de renovación enviado con éxito a ${entry.email}.`, 'success');
+        } else {
+          onNotifyToast(`Recordatorio registrado, pero hubo un error al enviar a ${entry.email}: ${res.error || 'Error EmailJS'}`, 'error');
+        }
+      }
+    } catch (err: any) {
+      onNotifyToast?.(`Recordatorio registrado, pero falló el envío de correo: ${err?.message || 'Error inesperado'}`, 'error');
     }
   };
 

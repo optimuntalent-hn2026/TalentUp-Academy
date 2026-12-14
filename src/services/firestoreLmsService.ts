@@ -221,7 +221,7 @@ export async function resolveOrCreateUserForGoogleAuth(
   displayName: string,
   photoUrl: string,
   publishedCourseIds: string[]
-): Promise<{ user: User; matchedCompany: Company | null }> {
+): Promise<{ user: User; matchedCompany: Company | null; isNewUser?: boolean }> {
   const cleanEmail = email.trim().toLowerCase();
   const isBootstrapAdmin = cleanEmail === MASTER_ADMIN_EMAIL.toLowerCase();
 
@@ -309,7 +309,7 @@ export async function resolveOrCreateUserForGoogleAuth(
     handleFirestoreError(error, OperationType.CREATE, `users/${uid}`);
   }
 
-  return { user: newUser, matchedCompany };
+  return { user: newUser, matchedCompany, isNewUser: true };
 }
 
 export async function createUserDoc(user: User): Promise<void> {

@@ -37,6 +37,8 @@ export interface TrainingRequest {
   status: 'PENDING' | 'IN_REVIEW' | 'APPROVED' | 'IN_PROGRESS' | 'COMPLETED' | 'REJECTED';
   createdAt: string;
   adminResponse?: string;
+  contactEmail?: string;
+  contactPhone?: string;
 }
 
 export interface User {

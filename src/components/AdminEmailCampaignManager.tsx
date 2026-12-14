@@ -26,12 +26,14 @@ import {
 import { Company, User, Course, EmailCampaign } from '../types';
 import { useFirebase } from '../context/FirebaseContext';
 import { fetchEmailCampaignsAdmin, saveEmailCampaignDoc } from '../services/firestoreLmsService';
+import { sendAutomatedEmail } from '../services/emailService';
 
 interface AdminEmailCampaignManagerProps {
   companies: Company[];
   users: User[];
   courses: Course[];
   onOpenQuoteForCompany?: (company: Company) => void;
+  onNotifyToast?: (msg: string, type?: 'success' | 'error') => void;
 }
 
 export const AdminEmailCampaignManager: React.FC<AdminEmailCampaignManagerProps> = ({
@@ -39,6 +41,7 @@ export const AdminEmailCampaignManager: React.FC<AdminEmailCampaignManagerProps>
   users,
   courses,
   onOpenQuoteForCompany,
+  onNotifyToast,
 }) => {
   const { isVerifiedAdminUser } = useFirebase();
   // Target audience selection
@@ -61,7 +64,7 @@ export const AdminEmailCampaignManager: React.FC<AdminEmailCampaignManagerProps>
   // Sending state and history
   const [isSending, setIsSending] = useState(false);
   const [sendProgress, setSendProgress] = useState<number>(0);
-  const [sendSuccessNotice, setSendSuccessNotice] = useState<string | null>(null);
+  const [sendSuccessNotice, setSendSuccessNotice] = useState<{ message: string; isError?: boolean } | null>(null);
   const [copiedBccNotice, setCopiedBccNotice] = useState(false);
   const [previewTab, setPreviewTab] = useState<'EDIT' | 'PREVIEW'>('PREVIEW');
   const [campaignHistory, setCampaignHistory] = useState<EmailCampaign[]>([
@@ -401,14 +404,16 @@ TalentUp Academy by Optimun Talent`,
     setTimeout(() => setCopiedBccNotice(false), 3000);
   };
 
-  // Execute Simulated Bulk Dispatch
-  const handleExecuteSend = () => {
+  // Execute Bulk Dispatch via EmailJS without blocking campaign persistence
+  const handleExecuteSend = async () => {
     if (selectedRecipientEmails.length === 0) {
-      alert('Por favor selecciona al menos un destinatario para enviar el correo masivo.');
+      onNotifyToast?.('Por favor selecciona al menos un destinatario para enviar el correo masivo.', 'error');
+      setSendSuccessNotice({ message: 'Por favor selecciona al menos un destinatario para enviar el correo masivo.', isError: true });
       return;
     }
     if (!emailSubject.trim() || !emailBody.trim()) {
-      alert('Por favor completa el asunto y cuerpo del mensaje.');
+      onNotifyToast?.('Por favor completa el asunto y cuerpo del mensaje.', 'error');
+      setSendSuccessNotice({ message: 'Por favor completa el asunto y cuerpo del mensaje.', isError: true });
       return;
     }
 
@@ -416,45 +421,94 @@ TalentUp Academy by Optimun Talent`,
     setSendProgress(0);
 
     const total = selectedRecipientEmails.length;
-    let current = 0;
+    const todayFormatted = new Date().toLocaleDateString('es-ES', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
 
-    const interval = setInterval(() => {
-      current += 1;
-      setSendProgress(Math.round((current / total) * 100));
+    let sentCount = 0;
+    let failedCount = 0;
+    let lastError = '';
 
-      if (current >= total) {
-        clearInterval(interval);
-        setIsSending(false);
-        
-        // Add to history
-        const newCampaign: EmailCampaign = {
-          id: `camp-${Date.now()}`,
-          campaignName: templates[selectedTemplateId]?.name || 'Campaña Personalizada',
-          subject: emailSubject,
-          targetCategory: audienceFilter,
-          recipientsCount: total,
-          recipients: selectedRecipientEmails.map(email => ({
-            email,
-            name: audienceList.find(a => a.email === email)?.name || 'Contacto',
-            company: audienceList.find(a => a.email === email)?.company || 'Organización',
-          })),
-          sentAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
-          templateId: selectedTemplateId,
-          previewText: emailBody.substring(0, 90) + '...',
-          content: emailBody,
-          status: 'SENT',
-        };
+    for (let idx = 0; idx < total; idx++) {
+      const email = selectedRecipientEmails[idx];
+      const recipientInfo = audienceList.find((a) => a.email === email);
+      const recipientName = recipientInfo?.name || 'Estimado(a) Contacto';
+      const recipientCompany = recipientInfo?.company || 'su Organización';
 
-        setCampaignHistory(prev => [newCampaign, ...prev]);
-        if (isVerifiedAdminUser) {
-          saveEmailCampaignDoc(newCampaign).catch((err) => {
-            console.error('Error saving email campaign to Firestore:', err);
-          });
+      const personalizedSubject = emailSubject
+        .replace(/{EMPRESA}/g, recipientCompany)
+        .replace(/{NOMBRE_DESTINATARIO}/g, recipientName)
+        .replace(/{FECHA_HOY}/g, todayFormatted);
+
+      const personalizedMessage = emailBody
+        .replace(/{EMPRESA}/g, recipientCompany)
+        .replace(/{NOMBRE_DESTINATARIO}/g, recipientName)
+        .replace(/{FECHA_HOY}/g, todayFormatted);
+
+      try {
+        const res = await sendAutomatedEmail({
+          to_email: email,
+          user_name: recipientName,
+          subject: personalizedSubject,
+          message: personalizedMessage,
+        });
+        if (res.success) {
+          sentCount += 1;
+        } else {
+          failedCount += 1;
+          lastError = res.error || 'Error al enviar';
         }
-        setSendSuccessNotice(`¡Campaña enviada exitosamente a ${total} destinatarios! Registrada en el historial de despachos.`);
-        setTimeout(() => setSendSuccessNotice(null), 7000);
+      } catch (err: any) {
+        failedCount += 1;
+        lastError = err?.message || 'Error inesperado';
       }
-    }, 60);
+
+      setSendProgress(Math.round(((idx + 1) / total) * 100));
+    }
+
+    setIsSending(false);
+
+    const newCampaign: EmailCampaign = {
+      id: `camp-${Date.now()}`,
+      campaignName: templates[selectedTemplateId]?.name || 'Campaña Personalizada',
+      subject: emailSubject,
+      targetCategory: audienceFilter,
+      recipientsCount: total,
+      recipients: selectedRecipientEmails.map(email => ({
+        email,
+        name: audienceList.find(a => a.email === email)?.name || 'Contacto',
+        company: audienceList.find(a => a.email === email)?.company || 'Organización',
+      })),
+      sentAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      templateId: selectedTemplateId,
+      previewText: emailBody.substring(0, 90) + '...',
+      content: emailBody,
+      status: 'SENT',
+    };
+
+    setCampaignHistory(prev => [newCampaign, ...prev]);
+    if (isVerifiedAdminUser) {
+      saveEmailCampaignDoc(newCampaign).catch((err) => {
+        console.error('Error saving email campaign to Firestore:', err);
+      });
+    }
+
+    if (failedCount === 0) {
+      const msg = `¡Campaña enviada con éxito por correo a ${sentCount} destinatarios!`;
+      setSendSuccessNotice({ message: msg, isError: false });
+      onNotifyToast?.(msg, 'success');
+    } else if (sentCount > 0) {
+      const msg = `Campaña completada parcialmente: ${sentCount} correos enviados, ${failedCount} fallidos (${lastError}).`;
+      setSendSuccessNotice({ message: msg, isError: true });
+      onNotifyToast?.(msg, 'error');
+    } else {
+      const msg = `No se pudieron enviar los correos de la campaña (${lastError}). La campaña se guardó en el historial.`;
+      setSendSuccessNotice({ message: msg, isError: true });
+      onNotifyToast?.(msg, 'error');
+    }
+    setTimeout(() => setSendSuccessNotice(null), 8000);
   };
 
   return (
@@ -491,16 +545,24 @@ TalentUp Academy by Optimun Talent`,
         </div>
       </div>
 
-      {/* Success Notice */}
+      {/* Dispatch Result Notice (Success or Error) */}
       {sendSuccessNotice && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-950 flex items-center justify-between gap-3 shadow-sm animate-fadeIn">
+        <div className={`p-4 rounded-2xl flex items-center justify-between gap-3 shadow-sm animate-fadeIn border ${
+          sendSuccessNotice.isError
+            ? 'bg-rose-50 border-rose-300 text-rose-950'
+            : 'bg-emerald-50 border-emerald-300 text-emerald-950'
+        }`}>
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span className="text-xs font-bold">{sendSuccessNotice}</span>
+            {sendSuccessNotice.isError ? (
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            )}
+            <span className="text-xs font-bold">{sendSuccessNotice.message}</span>
           </div>
           <button
             onClick={() => setSendSuccessNotice(null)}
-            className="text-emerald-700 hover:text-emerald-950 text-xs font-bold"
+            className={`text-xs font-bold ${sendSuccessNotice.isError ? 'text-rose-700 hover:text-rose-950' : 'text-emerald-700 hover:text-emerald-950'}`}
           >
             Cerrar
           </button>

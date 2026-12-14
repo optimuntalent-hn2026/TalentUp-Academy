@@ -24,22 +24,26 @@ import {
   Award,
   RefreshCw,
   Search,
-  ChevronDown
+  ChevronDown,
+  AlertCircle
 } from 'lucide-react';
 import { Company, Course, CommercialQuote, QuoteItem, AccessPeriod } from '../types';
 import { useFirebase } from '../context/FirebaseContext';
 import { fetchQuotesAdmin, saveQuoteDoc } from '../services/firestoreLmsService';
+import { sendAutomatedEmail } from '../services/emailService';
 
 interface AdminQuoteManagerProps {
   companies: Company[];
   courses: Course[];
   initialSelectedCompanyId?: string;
+  onNotifyToast?: (msg: string, type?: 'success' | 'error') => void;
 }
 
 export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
   companies,
   courses,
   initialSelectedCompanyId,
+  onNotifyToast,
 }) => {
   const { isVerifiedAdminUser } = useFirebase();
   const WHATSAPP_NUMBER = '50487901466';
@@ -118,7 +122,7 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
   const [emailSubjectDraft, setEmailSubjectDraft] = useState('');
   const [emailBodyDraft, setEmailBodyDraft] = useState('');
   const [isSendingEmail, setIsSendingEmail] = useState(false);
-  const [quoteSentNotice, setQuoteSentNotice] = useState<string | null>(null);
+  const [quoteSentNotice, setQuoteSentNotice] = useState<{ message: string; isError?: boolean } | null>(null);
 
   // Quote History
   const [quoteHistory, setQuoteHistory] = useState<CommercialQuote[]>([
@@ -392,46 +396,66 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
     setShowEmailDispatchModal(true);
   };
 
-  // Execute Dispatch
-  const handleConfirmSendEmail = () => {
+  // Execute Dispatch via EmailJS without blocking quote record persistence
+  const handleConfirmSendEmail = async () => {
     setIsSendingEmail(true);
 
-    setTimeout(() => {
+    const newQuoteRecord: CommercialQuote = {
+      id: `quote-${Date.now()}`,
+      quoteNumber,
+      companyId: selectedCompany?.id,
+      companyName,
+      contactName,
+      contactEmail,
+      contactPhone,
+      legalId,
+      issueDate,
+      validUntilDate,
+      currency,
+      planTier,
+      planTitle,
+      collaboratorsCount,
+      includedCourseIds: [],
+      includedCoursesSummary: 'Capacitaciones corporativas según catálogo acordado',
+      items,
+      subtotal,
+      discountAmount,
+      taxPercent,
+      taxAmount,
+      totalAmount,
+      paymentTerms,
+      benefitsList,
+      status: 'SENT',
+      sentAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      lastSentEmail: contactEmail,
+      directorName: 'Lic. Héctor J. Suazo',
+      directorTitle: 'Gerente General',
+    };
+
+    try {
+      const emailResult = await sendAutomatedEmail({
+        to_email: contactEmail,
+        user_name: contactName || companyName || 'Cliente',
+        subject: emailSubjectDraft,
+        message: emailBodyDraft,
+      });
+
+      if (emailResult.success) {
+        const msg = `¡Cotización ${quoteNumber} enviada por correo con éxito a ${contactEmail}!`;
+        setQuoteSentNotice({ message: msg, isError: false });
+        onNotifyToast?.(msg, 'success');
+      } else {
+        const errMsg = `Cotización ${quoteNumber} guardada, pero hubo un error al enviar el correo a ${contactEmail}: ${emailResult.error || 'Error de EmailJS'}`;
+        setQuoteSentNotice({ message: errMsg, isError: true });
+        onNotifyToast?.(errMsg, 'error');
+      }
+    } catch (err: any) {
+      const errMsg = `Cotización ${quoteNumber} guardada, pero falló el envío automático de correo: ${err?.message || 'Error inesperado'}`;
+      setQuoteSentNotice({ message: errMsg, isError: true });
+      onNotifyToast?.(errMsg, 'error');
+    } finally {
       setIsSendingEmail(false);
       setShowEmailDispatchModal(false);
-
-      // Create record in quote history
-      const newQuoteRecord: CommercialQuote = {
-        id: `quote-${Date.now()}`,
-        quoteNumber,
-        companyId: selectedCompany?.id,
-        companyName,
-        contactName,
-        contactEmail,
-        contactPhone,
-        legalId,
-        issueDate,
-        validUntilDate,
-        currency,
-        planTier,
-        planTitle,
-        collaboratorsCount,
-        includedCourseIds: [],
-        includedCoursesSummary: 'Capacitaciones corporativas según catálogo acordado',
-        items,
-        subtotal,
-        discountAmount,
-        taxPercent,
-        taxAmount,
-        totalAmount,
-        paymentTerms,
-        benefitsList,
-        status: 'SENT',
-        sentAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
-        lastSentEmail: contactEmail,
-        directorName: 'Lic. Héctor J. Suazo',
-        directorTitle: 'Gerente General',
-      };
 
       setQuoteHistory(prev => [newQuoteRecord, ...prev]);
       if (isVerifiedAdminUser) {
@@ -439,9 +463,8 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
           console.error('Error saving quote to Firestore:', err);
         });
       }
-      setQuoteSentNotice(`¡Cotización ${quoteNumber} enviada con éxito a ${contactEmail}! Registrada en el historial de propuestas.`);
       setTimeout(() => setQuoteSentNotice(null), 7000);
-    }, 700);
+    }
   };
 
   // WhatsApp Link for quote
@@ -522,16 +545,24 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
         </div>
       </div>
 
-      {/* Success Notice */}
+      {/* Email Dispatch Notice (Success or Error) */}
       {quoteSentNotice && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-950 flex items-center justify-between gap-3 shadow-sm animate-fadeIn">
+        <div className={`p-4 rounded-2xl flex items-center justify-between gap-3 shadow-sm animate-fadeIn border ${
+          quoteSentNotice.isError
+            ? 'bg-rose-50 border-rose-300 text-rose-950'
+            : 'bg-emerald-50 border-emerald-300 text-emerald-950'
+        }`}>
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span className="text-xs font-bold">{quoteSentNotice}</span>
+            {quoteSentNotice.isError ? (
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            )}
+            <span className="text-xs font-bold">{quoteSentNotice.message}</span>
           </div>
           <button
             onClick={() => setQuoteSentNotice(null)}
-            className="text-emerald-700 hover:text-emerald-950 text-xs font-bold"
+            className={`text-xs font-bold ${quoteSentNotice.isError ? 'text-rose-700 hover:text-rose-950' : 'text-emerald-700 hover:text-emerald-950'}`}
           >
             Cerrar
           </button>
