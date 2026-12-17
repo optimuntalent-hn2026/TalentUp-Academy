@@ -389,7 +389,7 @@ export const AdminQuoteManager: React.FC<AdminQuoteManagerProps> = ({
     defaultBody += `LIC. HÉCTOR J. SUAZO\n`;
     defaultBody += `Gerente General & Dirección Académica\n`;
     defaultBody += `TalentUp Academy by Optimun Talent - Formación Corporativa Integral\n`;
-    defaultBody += `Plataforma Oficial: https://talentup-academy.netlify.app/\n`;
+    defaultBody += `Plataforma Oficial: https://optimuntalent-hn2026.github.io/TalentUp-Academy/\n`;
     defaultBody += `optimuntalent@gmail.com | +504 8790-1466\n`;
 
     setEmailSubjectDraft(defaultSubject);

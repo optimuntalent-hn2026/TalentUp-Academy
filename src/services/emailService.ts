@@ -3,7 +3,7 @@ import emailjs from '@emailjs/browser';
 export const EMAILJS_SERVICE_ID = 'service_jn3ty0z';
 export const EMAILJS_TEMPLATE_ID = 'template_1jo57yf';
 export const EMAILJS_PUBLIC_KEY = 'obc3VNdGfFgw8pKwb';
-export const PLATFORM_URL = 'https://talentup-academy.netlify.app/';
+export const PLATFORM_URL = 'https://optimuntalent-hn2026.github.io/TalentUp-Academy/';
 
 emailjs.init({
   publicKey: EMAILJS_PUBLIC_KEY,
@@ -37,7 +37,7 @@ export async function sendAutomatedEmail(
   }
 
   const rawMessage = (params.message || '').trim();
-  const messageWithUrl = rawMessage.includes('talentup-academy.netlify.app')
+  const messageWithUrl = rawMessage.includes('optimuntalent-hn2026.github.io/TalentUp-Academy')
     ? rawMessage
     : `${rawMessage}\n\nIngresa a la plataforma en: ${PLATFORM_URL}`;
 
