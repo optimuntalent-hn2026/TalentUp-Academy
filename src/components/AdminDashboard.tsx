@@ -973,30 +973,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <div className="space-y-8 animate-fadeIn">
       
       {/* Top Admin Header */}
-      <div className="bg-slate-900 text-white p-6 rounded-3xl border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">
-            <ShieldCheck className="w-4 h-4" />
-            Panel Maestro de Administración
+      <div className="bg-slate-900 text-white p-6 rounded-3xl border border-slate-800 shadow-xl flex flex-col gap-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">
+              <ShieldCheck className="w-4 h-4" />
+              Panel Maestro de Administración
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black mt-2">
+              Gestión Global de TalentUp Academy by Optimun Talent
+            </h1>
+            <p className="text-slate-400 text-sm mt-1 max-w-3xl">
+              Control centralizado de altas de usuarios corporativos, publicación de capacitaciones multimedia, configuración de Google Forms y emisión de diplomas certificados.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black mt-2">
-            Gestión Global de TalentUp Academy by Optimun Talent
-          </h1>
-          <p className="text-slate-400 text-sm mt-1 max-w-2xl">
-            Control centralizado de altas de usuarios corporativos, publicación de capacitaciones multimedia, configuración de Google Forms y emisión de diplomas certificados.
-          </p>
         </div>
 
         {/* Quick actions buttons */}
-        <div className="flex flex-wrap gap-2.5 shrink-0">
+        <div className="pt-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
           <button
             type="button"
             onClick={() => onSubtabChange('admin-email-marketing')}
-            className="px-4 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer hover:scale-[1.02]"
+            className="w-full px-3.5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
             title="Enviar correos masivos a clientes y prospectar nuevas empresas con información de la plataforma y periodos de acceso"
           >
-            <Mail className="w-4 h-4" />
-            <span>Envío Masivo & Prospección</span>
+            <Mail className="w-4 h-4 shrink-0" />
+            <span className="truncate">Envío Masivo &amp; Prospección</span>
           </button>
           <button
             type="button"
@@ -1004,21 +1006,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               setQuoteTargetCompanyId(undefined);
               onSubtabChange('admin-quotes');
             }}
-            className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer hover:scale-[1.02]"
+            className="w-full px-3.5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
             title="Generar y enviar cotizaciones comerciales prediseñadas al correo de los clientes"
           >
-            <FileText className="w-4 h-4 text-slate-950" />
-            <span>Generar Cotización</span>
+            <FileText className="w-4 h-4 text-slate-950 shrink-0" />
+            <span className="truncate">Generar Cotización</span>
           </button>
           <button
             onClick={() => {
               setNewCompPassword('Empresa-' + Math.random().toString(36).substring(2, 7) + '!');
               setShowAddCompanyModal(true);
             }}
-            className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl border border-slate-700 shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+            className="w-full px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl border border-slate-700 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Building2 className="w-4 h-4 text-blue-400" />
-            Dar de Alta Empresa
+            <Building2 className="w-4 h-4 text-blue-400 shrink-0" />
+            <span className="truncate">Dar de Alta Empresa</span>
           </button>
           <button
             id="btn-admin-add-user"
@@ -1026,39 +1028,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               generateNewPassword();
               setShowAddUserModal(true);
             }}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5"
+            className="w-full px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            Dar de Alta Estudiante
+            <Plus className="w-4 h-4 shrink-0" />
+            <span className="truncate">Dar de Alta Estudiante</span>
           </button>
           <button
             id="btn-admin-add-course"
             onClick={() => setShowAddCourseModal(true)}
-            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+            className="w-full px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            Crear Capacitación
+            <Plus className="w-4 h-4 shrink-0" />
+            <span className="truncate">Crear Capacitación</span>
           </button>
           {onSeedFirestore && (
             <button
               type="button"
               onClick={onSeedFirestore}
               disabled={isSeedingFirestore}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 hover:text-emerald-200 text-xs font-bold rounded-xl border border-slate-700 shadow-md transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="w-full px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 hover:text-emerald-200 text-xs font-bold rounded-xl border border-slate-700 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               title="Inicializar o sincronizar catálogo y datos base en Firestore"
             >
-              <RefreshCw className={`w-4 h-4 ${isSeedingFirestore ? 'animate-spin' : ''}`} />
-              <span>{isSeedingFirestore ? 'Sincronizando...' : 'Sincronizar Datos en Firestore'}</span>
+              <RefreshCw className={`w-4 h-4 shrink-0 ${isSeedingFirestore ? 'animate-spin' : ''}`} />
+              <span className="truncate">{isSeedingFirestore ? 'Sincronizando...' : 'Sincronizar Datos en Firestore'}</span>
             </button>
           )}
           {onOpenPasswordRecovery && (
             <button
               onClick={() => onOpenPasswordRecovery('optimuntalent@gmail.com', 'ADMIN')}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold rounded-xl border border-slate-700 shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+              className="w-full px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold rounded-xl border border-slate-700 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
               title="Recuperar o cambiar contraseña de Administrador Maestro o gestionar credenciales"
             >
-              <KeyRound className="w-4 h-4 text-amber-400" />
-              <span>Recuperar / Clave Maestra</span>
+              <KeyRound className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="truncate">Recuperar / Clave Maestra</span>
             </button>
           )}
         </div>
