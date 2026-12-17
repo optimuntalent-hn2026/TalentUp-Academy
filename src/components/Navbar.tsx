@@ -5,7 +5,6 @@ import {
   BarChart3, 
   BookOpen, 
   Award, 
-  FileCode2, 
   Users,
   LogOut,
   LogIn,
@@ -176,19 +175,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <Award className="w-3.5 h-3.5" />
                     Certificados
                   </button>
-                  <button
-                    id="nav-blueprint"
-                    onClick={() => onSelectTab('blueprint')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      activeTab === 'blueprint'
-                        ? 'bg-amber-500 text-slate-950 shadow-sm font-bold'
-                        : 'text-amber-400 hover:text-amber-200 hover:bg-amber-950/40 border border-amber-500/30'
-                    }`}
-                    title="Ver Modelo E/R SQL, Endpoints REST, Snippet PDF y Arquitectura"
-                  >
-                    <FileCode2 className="w-3.5 h-3.5" />
-                    Blueprint
-                  </button>
                 </>
               ) : (
                 <div className="flex items-center gap-2 px-3 py-1 text-xs text-amber-300">
@@ -338,23 +324,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <LogIn className="w-3.5 h-3.5" />
                 Acceso Estudiante (Correo y Contraseña)
-              </button>
-            )}
-
-            {/* Architecture Blueprint Documentation tab only in public or non-admin when relevant */}
-            {!isAdminRoute && (
-              <button
-                id="nav-blueprint"
-                onClick={() => onSelectTab('blueprint')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeTab === 'blueprint'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm font-bold'
-                    : 'text-amber-400 hover:text-amber-200 hover:bg-amber-950/40 border border-amber-500/30'
-                }`}
-                title="Ver Modelo E/R SQL, Endpoints REST, Snippet PDF y Arquitectura"
-              >
-                <FileCode2 className="w-3.5 h-3.5" />
-                Blueprint
               </button>
             )}
           </nav>
