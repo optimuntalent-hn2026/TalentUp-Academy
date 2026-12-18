@@ -3,6 +3,7 @@ import {
   User as FirebaseUser,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
 import { auth, googleProvider, MASTER_ADMIN_EMAIL } from '../firebase';
@@ -15,6 +16,10 @@ interface FirebaseContextValue {
   authError: string | null;
   clearAuthError: () => void;
   signInWithGoogle: () => Promise<FirebaseUser | null>;
+    signInWithEmail: (
+    email: string,
+    password: string
+  ) => Promise<FirebaseUser | null>;
   signOutFirebase: () => Promise<void>;
 }
 
@@ -54,7 +59,41 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setIsSigningIn(false);
     }
   }, []);
+  const signInWithEmail = useCallback(
+    async (
+      email: string,
+      password: string
+    ): Promise<FirebaseUser | null> => {
+      setIsSigningIn(true);
+      setAuthError(null);
 
+      try {
+        const result = await signInWithEmailAndPassword(
+          auth,
+          email.trim().toLowerCase(),
+          password
+        );
+
+        return result.user;
+
+      } catch (error: any) {
+        console.error(
+          'Error de autenticación:',
+          error.code
+        );
+
+        setAuthError(
+          'No fue posible iniciar sesión. Verifica tus credenciales.'
+        );
+
+        return null;
+
+      } finally {
+        setIsSigningIn(false);
+      }
+    },
+    []
+  );
   const signOutFirebase = useCallback(async (): Promise<void> => {
     try {
       await signOut(auth);
@@ -81,6 +120,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         authError,
         clearAuthError,
         signInWithGoogle,
+        signInWithEmail,
         signOutFirebase,
       }}
     >
