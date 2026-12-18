@@ -18,6 +18,29 @@ import {
 import { Course, Enrollment, Certificate, Lesson } from '../types';
 import { generateCertificatePDF } from '../utils/pdfGenerator';
 import { DiplomaModal } from './DiplomaModal';
+const getVideoEmbedUrl = (url: string): string => {
+  if (!url) return '';
+
+  // Detectar enlaces de Google Drive
+  const driveMatch = url.match(
+    /drive\.google\.com\/file\/d\/([^/?#]+)/
+  );
+
+  if (driveMatch) {
+    return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+  }
+
+  // Detectar enlaces de YouTube
+  const youtubeMatch = url.match(
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&#?/]+)/
+  );
+
+  if (youtubeMatch) {
+    return `https://www.youtube.com/embed/${youtubeMatch[1]}`;
+  }
+
+  return url;
+};
 
 interface CoursePlayerModalProps {
   course: Course;
@@ -283,30 +306,46 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
             {!showEvaluationView ? (
               <>
                 {/* Video Player Container */}
-                <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-800 shadow-inner group">
-                  {(activeLesson.videoUrl?.startsWith('data:video/') || 
-                    activeLesson.videoUrl?.startsWith('blob:') || 
-                    activeLesson.videoUrl?.toLowerCase().includes('.mp4')) ? (
-                    <video
-                      key={activeLesson.videoUrl}
-                      src={activeLesson.videoUrl}
-                      controls
-                      controlsList="nodownload"
-                      className="w-full h-full object-contain bg-black"
-                      playsInline
-                    >
-                      Tu navegador no soporta reproducción directa de video MP4.
-                    </video>
-                  ) : (
-                    <iframe
-                      className="w-full h-full"
-                      src={activeLesson.videoUrl}
-                      title={activeLesson.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  )}
-                </div>
+<div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-800 shadow-inner group">
+
+  {!activeLesson.videoUrl ? (
+
+    <div className="flex items-center justify-center h-full text-slate-400 text-sm">
+      Esta lección todavía no tiene un video asignado.
+    </div>
+
+  ) : (
+    activeLesson.videoUrl.startsWith('data:video/') ||
+    activeLesson.videoUrl.startsWith('blob:') ||
+    activeLesson.videoUrl.toLowerCase().includes('.mp4')
+  ) ? (
+
+    <video
+      key={activeLesson.videoUrl}
+      src={activeLesson.videoUrl}
+      controls
+      controlsList="nodownload"
+      className="w-full h-full object-contain bg-black"
+      playsInline
+    >
+      Tu navegador no soporta reproducción de video MP4.
+    </video>
+
+  ) : (
+
+    <iframe
+      key={activeLesson.videoUrl}
+      className="w-full h-full"
+      src={getVideoEmbedUrl(activeLesson.videoUrl)}
+      title={activeLesson.title}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+    />
+
+  )}
+
+</div>
 
                 {/* Lesson Details & Action */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
