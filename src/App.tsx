@@ -1185,6 +1185,7 @@ export default function App() {
                 onOpenCourse={(course) => setActiveModalCourse(course)}
                 onGoToStats={() => setActiveTab('student-stats')}
                 onGoToProfile={() => setActiveTab('student-profile')}
+                onLogout={handleStudentLogout}
               />
             )}
 

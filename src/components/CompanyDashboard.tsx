@@ -806,7 +806,7 @@ export const CompanyDashboard: React.FC<CompanyDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               onClick={() => {
                 generateNewPassword();
@@ -847,11 +847,14 @@ export const CompanyDashboard: React.FC<CompanyDashboardProps> = ({
             )}
 
             <button
+              id="btn-company-header-logout"
+              type="button"
               onClick={onLogout}
-              className="p-2.5 bg-white/10 hover:bg-rose-500/20 hover:text-rose-300 border border-white/10 rounded-xl transition-all text-slate-300 cursor-pointer"
+              className="px-3.5 py-2.5 bg-rose-950/70 hover:bg-rose-900 text-rose-200 hover:text-white border border-rose-500/40 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               title="Cerrar sesión de la empresa"
             >
               <LogOut className="w-4 h-4" />
+              <span>Cerrar Sesión</span>
             </button>
           </div>
         </div>

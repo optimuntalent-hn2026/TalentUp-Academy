@@ -369,35 +369,63 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               )
             ) : (
-              /* Public Portal Role Switcher: ONLY Empresas and Estudiante */
-              <div className="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700 text-xs">
-                <button
-                  id="btn-switch-company"
-                  onClick={() => onSwitchRole('COMPANY')}
-                  className={`flex items-center gap-1 px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    isCompany
-                      ? 'bg-blue-600 text-white shadow font-bold'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                  title="Acceso para Empresas (Gestión de Colaboradores y Cursos)"
-                >
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>Empresas</span>
-                </button>
+              /* Public Portal Role Switcher & Session Logout */
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700 text-xs">
+                  <button
+                    id="btn-switch-company"
+                    onClick={() => onSwitchRole('COMPANY')}
+                    className={`flex items-center gap-1 px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
+                      isCompany
+                        ? 'bg-blue-600 text-white shadow font-bold'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                    title="Acceso para Empresas (Gestión de Colaboradores y Cursos)"
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>Empresas</span>
+                  </button>
 
-                <button
-                  id="btn-switch-student"
-                  onClick={() => onSwitchRole('STUDENT')}
-                  className={`flex items-center gap-1 px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    isStudent
-                      ? 'bg-emerald-600 text-white shadow font-bold'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                  title="Cambiar a vista de Estudiante"
-                >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>Estudiante</span>
-                </button>
+                  <button
+                    id="btn-switch-student"
+                    onClick={() => onSwitchRole('STUDENT')}
+                    className={`flex items-center gap-1 px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
+                      isStudent
+                        ? 'bg-emerald-600 text-white shadow font-bold'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                    title="Cambiar a vista de Estudiante"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>Estudiante</span>
+                  </button>
+                </div>
+
+                {isCompany && activeCompany && (
+                  <button
+                    id="btn-nav-logout-company"
+                    type="button"
+                    onClick={onLogoutCompany}
+                    className="px-3 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 hover:text-white text-xs font-bold border border-rose-800/60 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm shrink-0"
+                    title="Cerrar sesión de Empresa"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Cerrar Sesión</span>
+                  </button>
+                )}
+
+                {isStudent && isStudentLoggedIn && (
+                  <button
+                    id="btn-nav-logout-student"
+                    type="button"
+                    onClick={onLogoutStudent}
+                    className="px-3 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 hover:text-white text-xs font-bold border border-rose-800/60 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm shrink-0"
+                    title="Cerrar sesión de Estudiante"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Cerrar Sesión</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

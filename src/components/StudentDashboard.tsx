@@ -17,7 +17,8 @@ import {
   CalendarDays, 
   Flame,
   CalendarClock,
-  MessageCircle
+  MessageCircle,
+  LogOut
 } from 'lucide-react';
 import { Course, Enrollment, Certificate, User } from '../types';
 import { generateCertificatePDF } from '../utils/pdfGenerator';
@@ -35,6 +36,7 @@ interface StudentDashboardProps {
   onOpenCourse: (course: Course) => void;
   onGoToStats: () => void;
   onGoToProfile?: () => void;
+  onLogout?: () => void;
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
@@ -46,6 +48,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onOpenCourse,
   onGoToStats,
   onGoToProfile,
+  onLogout,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('TODOS');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -164,6 +167,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               >
                 <UserCog className="w-4 h-4 text-indigo-400" />
                 Editar Mi Perfil
+              </button>
+            )}
+            {onLogout && (
+              <button
+                id="btn-student-banner-logout"
+                type="button"
+                onClick={onLogout}
+                className="px-4 py-2 bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-200 hover:text-white font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                title="Cerrar sesión de estudiante"
+              >
+                <LogOut className="w-4 h-4" />
+                Cerrar Sesión
               </button>
             )}
             <span className="text-xs text-slate-400">
