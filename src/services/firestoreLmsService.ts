@@ -257,7 +257,34 @@ export async function resolveOrCreateUserForGoogleAuth(
   } catch {
     // Doc may not exist yet; proceed to email lookup
   }
+// Buscar perfil existente vinculado al UID de Firebase
+try {
+  const ownerQuery = query(
+    collection(db, 'users'),
+    where('ownerUid', '==', uid),
+    limit(1)
+  );
 
+  const ownerSnapshot = await getDocs(ownerQuery);
+
+  if (!ownerSnapshot.empty) {
+    const existingUser = stripServerMeta<User>(
+      ownerSnapshot.docs[0].data()
+    );
+
+    return {
+      user: existingUser,
+      matchedCompany
+    };
+  }
+
+} catch (error) {
+  handleFirestoreError(
+    error,
+    OperationType.LIST,
+    'users'
+  );
+}
   try {
     const byEmailQ = query(collection(db, 'users'), where('email', '==', cleanEmail), limit(5));
     const byEmailSnap = await getDocs(byEmailQ);
