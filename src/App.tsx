@@ -33,9 +33,10 @@ import {
   upsertCourseDoc,
   updateCourseDoc,
   deleteCourseDoc,
-  fetchAllUsersAdmin,
+    fetchAllUsersAdmin,
   fetchUsersForCompany,
   resolveOrCreateUserForGoogleAuth,
+  fetchExistingStudentProfile,
   createUserDoc,
   updateUserDoc,
   deleteUserDoc,
@@ -253,17 +254,41 @@ export default function App() {
         }
       });
     } else {
-      const publishedIds = courses.filter((c) => c.isPublished).map((c) => c.id);
-      resolveOrCreateUserForGoogleAuth(
+  const publishedIds = courses
+    .filter((c) => c.isPublished)
+    .map((c) => c.id);
+
+  const isEmailPasswordUser = firebaseUser.providerData.some(
+    (provider) => provider.providerId === 'password'
+  );
+
+  const profilePromise = isEmailPasswordUser
+    ? fetchExistingStudentProfile(
+        firebaseUser.uid,
+        firebaseUser.email || ''
+      ).then((user) => ({
+        user,
+        matchedCompany: null,
+        isNewUser: false
+      }))
+    : resolveOrCreateUserForGoogleAuth(
         firebaseUser.uid,
         firebaseUser.email || '',
         firebaseUser.displayName || '',
         firebaseUser.photoURL || '',
         publishedIds
-      )
-        .then(async ({ user: resolvedUser, matchedCompany, isNewUser }) => {
-          if (cancelled) return;
+      );
 
+  profilePromise
+    .then(async ({ user: resolvedUser, matchedCompany, isNewUser }) => {
+      if (cancelled) return;
+
+      if (!resolvedUser) {
+        console.error(
+          'No se encontró un perfil autorizado para el usuario autenticado.'
+        );
+        return;
+      }
           if (isNewUser && resolvedUser.email && !welcomedUserIdsRef.current.has(resolvedUser.id)) {
             welcomedUserIdsRef.current.add(resolvedUser.id);
             void dispatchAutomatedEmailWithNotification(
@@ -845,14 +870,92 @@ export default function App() {
   };
 
   // Update enrollment (e.g. lesson progress or evaluation result)
-  const handleUpdateEnrollment = (updated: Enrollment) => {
-    const targetUser = users.find((u) => u.id === updated.userId) || activeStudentUser;
-    const enriched: Enrollment = {
-      ...updated,
-      studentEmail: updated.studentEmail || targetUser?.email?.toLowerCase(),
-      companyId: updated.companyId || targetUser?.companyId,
-      ownerUid: updated.ownerUid || targetUser?.ownerUid || (firebaseUser?.uid === updated.userId ? firebaseUser.uid : undefined),
-    };
+  const handleUpdateEnrollment = async (
+  updated: Enrollment
+): Promise<void> => {
+
+  // Verificar autenticación
+  if (!firebaseUser) {
+    showToast(
+      'Debes iniciar sesión para guardar tu avance académico.',
+      'error'
+    );
+    return;
+  }
+
+  // Recuperar el estudiante correspondiente
+  const targetUser = users.find(
+    (u) => u.id === updated.userId
+  ) || activeStudentUser;
+
+  if (
+    !targetUser ||
+    targetUser.ownerUid !== firebaseUser.uid ||
+    targetUser.id !== updated.userId
+  ) {
+    showToast(
+      'No se pudo verificar la identidad del estudiante.',
+      'error'
+    );
+    return;
+  }
+
+  // Preparar inscripción
+  const existingEnrollment = enrollments.find(
+    (e) =>
+      e.userId === updated.userId &&
+      e.courseId === updated.courseId
+  );
+
+  const enriched: Enrollment = {
+    ...updated,
+    id: existingEnrollment?.id || updated.id,
+    studentEmail: targetUser.email.toLowerCase(),
+    companyId: targetUser.companyId,
+    ownerUid: firebaseUser.uid,
+  };
+
+  try {
+
+    // Guardar primero en Firestore
+    await upsertEnrollmentDoc(
+      enriched,
+      firebaseUser.uid
+    );
+
+    // Actualizar React después del guardado
+    setEnrollments((prev) => {
+
+      const filtered = prev.filter(
+        (e) =>
+          e.id !== enriched.id &&
+          !(
+            e.userId === enriched.userId &&
+            e.courseId === enriched.courseId
+          )
+      );
+
+      return [...filtered, enriched];
+    });
+
+    showToast(
+      'Tu avance académico se guardó correctamente.',
+      'success'
+    );
+
+  } catch (error) {
+
+    console.error(
+      'Error guardando avance académico:',
+      error
+    );
+
+    showToast(
+      'No se pudo guardar el avance en Firestore. Intenta nuevamente.',
+      'error'
+    );
+  }
+};
 
     setEnrollments(prev => {
       const idx = prev.findIndex(e => e.id === enriched.id || (e.userId === enriched.userId && e.courseId === enriched.courseId));
