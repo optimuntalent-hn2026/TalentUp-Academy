@@ -872,7 +872,7 @@ export default function App() {
   // Update enrollment (e.g. lesson progress or evaluation result)
   const handleUpdateEnrollment = async (
   updated: Enrollment
-): Promise<void> => {
+): Promise<boolean> => {
 
   // Verificar autenticación
   if (!firebaseUser) {
@@ -880,7 +880,7 @@ export default function App() {
       'Debes iniciar sesión para guardar tu avance académico.',
       'error'
     );
-    return;
+    return false;
   }
 
   // Recuperar el estudiante correspondiente
@@ -897,7 +897,7 @@ export default function App() {
       'No se pudo verificar la identidad del estudiante.',
       'error'
     );
-    return;
+    return false;
   }
 
   // Preparar inscripción
@@ -939,22 +939,27 @@ export default function App() {
     });
 
     showToast(
-      'Tu avance académico se guardó correctamente.',
-      'success'
-    );
+  'Tu avance académico se guardó correctamente.',
+  'success'
+);
 
-  } catch (error) {
+// Confirmar que Firestore guardó el avance
+return true;
 
-    console.error(
-      'Error guardando avance académico:',
-      error
-    );
+} catch (error) {
 
-    showToast(
-      'No se pudo guardar el avance en Firestore. Intenta nuevamente.',
-      'error'
-    );
-  }
+  console.error(
+    'Error guardando avance académico:',
+    error
+  );
+
+  showToast(
+    'No se pudo guardar el avance en Firestore. Intenta nuevamente.',
+    'error'
+  );
+
+  return false;
+}
 };
 
     setEnrollments(prev => {
