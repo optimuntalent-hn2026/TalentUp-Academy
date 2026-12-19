@@ -192,7 +192,55 @@ export async function saveReminderConfigToFirestore(enabled: boolean): Promise<v
 // ============================================================================
 // USERS & IDENTITY RESOLUTION
 // ============================================================================
+// Recuperar únicamente estudiantes registrados y vinculados
+// con Firebase Authentication.
 
+export async function fetchExistingStudentProfile(
+  uid: string,
+  email: string
+): Promise<User | null> {
+
+  const cleanEmail = email.trim().toLowerCase();
+
+  try {
+
+    const studentQuery = query(
+      collection(db, 'users'),
+      where('ownerUid', '==', uid),
+      limit(2)
+    );
+
+    const snapshot = await getDocs(studentQuery);
+
+    if (snapshot.size !== 1) {
+      return null;
+    }
+
+    const student = stripServerMeta<User>(
+      snapshot.docs[0].data()
+    );
+
+    // Comprobar identidad y autorización
+    if (
+      student.ownerUid !== uid ||
+      student.email?.trim().toLowerCase() !== cleanEmail ||
+      student.role !== 'STUDENT'
+    ) {
+      return null;
+    }
+
+    return student;
+
+  } catch (error) {
+
+    console.error(
+      'Error recuperando perfil de estudiante:',
+      error
+    );
+
+    throw error;
+  }
+}
 export async function fetchAllUsersAdmin(): Promise<User[]> {
   const path = 'users';
   try {
