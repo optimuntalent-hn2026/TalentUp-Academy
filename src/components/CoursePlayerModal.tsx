@@ -48,7 +48,7 @@ interface CoursePlayerModalProps {
   studentName: string;
   studentId: string;
   onClose: () => void;
-  onUpdateEnrollment: (updated: Enrollment) => void;
+  onUpdateEnrollment: (updated: Enrollment) => Promise<boolean>;
   onIssueCertificate: (cert: Certificate) => void;
   certificates: Certificate[];
 }
@@ -71,7 +71,8 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
   const [completedLessonIds, setCompletedLessonIds] = useState<string[]>(
     enrollment?.completedLessonIds || []
   );
-
+const [isSavingProgress, setIsSavingProgress] = useState(false);
+const [progressError, setProgressError] = useState<string | null>(null);
   // Evaluation modal/view state
   const [showEvaluationView, setShowEvaluationView] = useState<boolean>(false);
   const [showDiplomaModal, setShowDiplomaModal] = useState<boolean>(false);
