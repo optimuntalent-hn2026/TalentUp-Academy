@@ -19,7 +19,7 @@ import {
 import { User } from '../types';
 import { formatAccessPeriodLabel, formatSpanishDate } from '../utils/dateUtils';
 import { useFirebase } from '../context/FirebaseContext';
-
+import { fetchExistingStudentProfile } from '../services/firestoreLmsService';
 interface StudentLoginViewProps {
   users: User[];
   onLoginSuccess: (user: User) => void;
@@ -37,7 +37,12 @@ export const StudentLoginView: React.FC<StudentLoginViewProps> = ({
   onSwitchToCompany,
   onOpenPasswordRecovery,
 }) => {
-  const { isSigningIn, authError } = useFirebase();
+  const {
+  isSigningIn,
+  authError,
+  signInWithEmail,
+  signOutFirebase
+} = useFirebase();
   const [emailInput, setEmailInput] = useState<string>('');
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -47,76 +52,127 @@ export const StudentLoginView: React.FC<StudentLoginViewProps> = ({
   // Filter students given alta by the admin
   const registeredStudents = users.filter(u => u.role === 'STUDENT');
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setErrorMessage(null);
 
-    const cleanEmail = emailInput.trim().toLowerCase();
-    const cleanPassword = passwordInput.trim();
+  const cleanEmail = emailInput.trim().toLowerCase();
+  const cleanPassword = passwordInput;
 
-    // 1. Validate email input
-    if (!cleanEmail) {
-      setErrorMessage('Por favor, ingresa el correo electrónico corporativo con el que fuiste dado de alta.');
-      return;
-    }
+  // 1. Validar campos obligatorios
+  if (!cleanEmail) {
+    setErrorMessage(
+      'Por favor, ingresa tu correo electrónico.'
+    );
+    return;
+  }
 
-    // 2. Validate password input
-    if (!cleanPassword) {
-      setErrorMessage('Por favor, ingresa la contraseña generada por el Usuario Maestro al momento de darte de alta.');
-      return;
-    }
+  if (!cleanPassword) {
+    setErrorMessage(
+      'Por favor, ingresa tu contraseña.'
+    );
+    return;
+  }
 
-    // 3. Search user by email
-    const foundUser = users.find(u => u.email.trim().toLowerCase() === cleanEmail);
+  try {
+    // 2. Autenticar mediante Firebase Authentication
+    const firebaseUser = await signInWithEmail(
+      cleanEmail,
+      cleanPassword
+    );
 
-    if (!foundUser) {
+    if (!firebaseUser) {
       setErrorMessage(
-        `El correo "${cleanEmail}" NO se encuentra dado de alta en la plataforma. Para acceder, debes solicitar al Usuario Maestro (Administrador) que te registre y genere tu contraseña.`
+        'No fue posible iniciar sesión. Verifica tu correo y contraseña.'
       );
       return;
     }
 
-    // 4. Disallow admin login through student portal
-    if (foundUser.role === 'ADMIN') {
+    // 3. Recuperar el perfil vinculado en Firestore
+    const foundUser = await fetchExistingStudentProfile(
+  firebaseUser.uid,
+  firebaseUser.email || cleanEmail
+);
+
+if (!foundUser) {
+
+  await signOutFirebase();
+
+  setErrorMessage(
+    'No encontramos un perfil de estudiante autorizado vinculado a esta cuenta. Contacta al administrador.'
+  );
+
+  return;
+}
+
+    // 4. Comprobar que el perfil corresponde al usuario autenticado
+    if (
+      foundUser.ownerUid !== firebaseUser.uid ||
+      foundUser.email.trim().toLowerCase() !== cleanEmail
+    ) {
+      await signOutFirebase();
       setErrorMessage(
-        `El correo "${cleanEmail}" pertenece al Administrador Maestro. Por favor ingresa desde el botón "Admin" en la barra superior.`
+        'No se pudo verificar la vinculación de tu cuenta. Contacta al administrador.'
       );
       return;
     }
 
-    // 5. Check if user is inactive / baja temporal
-    if (foundUser.status === 'INACTIVE') {
+    // 5. Verificar el rol
+    if (foundUser.role !== 'STUDENT') {
+      await signOutFirebase();
       setErrorMessage(
-        `La cuenta asociada a "${cleanEmail}" (${foundUser.name}) está actualmente en estado de BAJA TEMPORAL. Contacta al Usuario Maestro para reactivar tu acceso.`
+        'Esta cuenta no corresponde al Portal de Estudiantes.'
       );
       return;
     }
 
-    // 6. Check if access duration has expired
+    // 6. Verificar el estado del estudiante
+    if (foundUser.status !== 'ACTIVE') {
+      await signOutFirebase();
+      setErrorMessage(
+        'Tu cuenta se encuentra inactiva. Contacta al administrador.'
+      );
+      return;
+    }
+
+    // 7. Verificar la vigencia
     if (foundUser.accessExpiresAt) {
-      const now = new Date();
-      const expiresAt = new Date(foundUser.accessExpiresAt);
-      if (now > expiresAt) {
+      const expiresAt = new Date(
+        `${foundUser.accessExpiresAt}T23:59:59`
+      );
+
+      if (
+        !Number.isNaN(expiresAt.getTime()) &&
+        new Date() > expiresAt
+      ) {
+        await signOutFirebase();
+
         setErrorMessage(
-          `Tu periodo de acceso otorgado por el Usuario Maestro venció el ${formatSpanishDate(foundUser.accessExpiresAt)}. Contacta al Administrador para renovar tu vigencia.`
+          `Tu acceso venció el ${formatSpanishDate(
+            foundUser.accessExpiresAt
+          )}. Contacta al administrador.`
         );
         return;
       }
     }
 
-    // 7. STRICT PASSWORD VALIDATION (Generated by master user at time of 'dar de alta')
-    const masterGeneratedPassword = (foundUser.temporaryPassword || '').trim();
-
-    if (cleanPassword !== masterGeneratedPassword) {
-      setErrorMessage(
-        'Contraseña incorrecta. Recuerda ingresar exactamente la contraseña que el Usuario Maestro generó al momento de darte de alta (distingue mayúsculas y minúsculas).'
-      );
-      return;
-    }
-
-    // 8. Successful login
+    // 8. Iniciar sesión con el perfil existente
+    setPasswordInput('');
     onLoginSuccess(foundUser);
-  };
+
+  } catch (error) {
+    console.error(
+      'Error al iniciar sesión:',
+      error
+    );
+
+    await signOutFirebase();
+
+    setErrorMessage(
+      'No se pudo completar el inicio de sesión. Verifica tu cuenta o contacta al administrador.'
+    );
+  }
+};
 
   const handleFillCredentials = (user: User) => {
     setEmailInput(user.email);
@@ -275,12 +331,18 @@ export const StudentLoginView: React.FC<StudentLoginViewProps> = ({
 
             {/* Submit Button */}
             <button
-              type="submit"
-              className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Ingresar con Correo y Contraseña</span>
-            </button>
+  type="submit"
+  disabled={isSigningIn}
+  className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+>
+  <LogIn className="w-4 h-4" />
+
+  <span>
+    {isSigningIn
+      ? 'Verificando credenciales...'
+      : 'Ingresar con Correo y Contraseña'}
+  </span>
+</button>
           </form>
 
           {/* Info callout */}
