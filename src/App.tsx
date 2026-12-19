@@ -962,23 +962,6 @@ return true;
 }
 };
 
-    setEnrollments(prev => {
-      const idx = prev.findIndex(e => e.id === enriched.id || (e.userId === enriched.userId && e.courseId === enriched.courseId));
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = enriched;
-        return next;
-      }
-      return [...prev, enriched];
-    });
-
-    if (firebaseUser && syncedCourseIdsRef.current.has(enriched.courseId)) {
-      upsertEnrollmentDoc(enriched, firebaseUser.uid).catch((err) =>
-        console.error('Error saving enrollment to Firestore:', err)
-      );
-    }
-  };
-
   // Issue new certificate & send automated completion email without blocking UI
   const handleIssueCertificate = (newCert: Certificate) => {
     const targetUser = users.find((u) => u.id === newCert.userId) || activeStudentUser || currentUser;
