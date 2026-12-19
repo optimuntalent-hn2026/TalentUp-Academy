@@ -140,31 +140,65 @@ const [progressError, setProgressError] = useState<string | null>(null);
   const existingCert = certificates.find(c => c.courseId === course.id);
 
   // Toggle mark lesson as complete
-  const handleToggleCompleteLesson = (lessonId: string) => {
-    let newCompleted: string[];
-    if (completedLessonIds.includes(lessonId)) {
-      newCompleted = completedLessonIds.filter(id => id !== lessonId);
-    } else {
-      newCompleted = [...completedLessonIds, lessonId];
-    }
-    setCompletedLessonIds(newCompleted);
+const handleToggleCompleteLesson = async (
+  lessonId: string
+): Promise<void> => {
 
-    const newProgress = Math.round((newCompleted.length / totalLessons) * 100);
-    const updatedEnrollment: Enrollment = {
-      id: enrollment?.id || `enr-${Date.now()}`,
-      userId: studentId,
-      courseId: course.id,
-      enrolledAt: enrollment?.enrolledAt || new Date().toISOString().split('T')[0],
-      status: newProgress === 100 ? 'COMPLETED' : 'IN_PROGRESS',
-      progressPercentage: newProgress,
-      completedLessonIds: newCompleted,
-      evaluationScore: evalScore ?? enrollment?.evaluationScore,
-      evaluationStatus: enrollment?.evaluationStatus || 'PENDING',
-      evaluationDate: enrollment?.evaluationDate,
-      certificateId: enrollment?.certificateId,
-    };
-    onUpdateEnrollment(updatedEnrollment);
+  if (isSavingProgress) return;
+
+  setIsSavingProgress(true);
+  setProgressError(null);
+
+  const newCompleted = completedLessonIds.includes(lessonId)
+    ? completedLessonIds.filter(id => id !== lessonId)
+    : [...completedLessonIds, lessonId];
+
+  const newProgress = totalLessons > 0
+    ? Math.round((newCompleted.length / totalLessons) * 100)
+    : 0;
+
+  const updatedEnrollment: Enrollment = {
+    id: enrollment?.id || `enr-${studentId}-${course.id}`,
+    userId: studentId,
+    courseId: course.id,
+    enrolledAt:
+      enrollment?.enrolledAt ||
+      new Date().toISOString().split('T')[0],
+    status: newProgress === 100
+      ? 'COMPLETED'
+      : 'IN_PROGRESS',
+    progressPercentage: newProgress,
+    completedLessonIds: newCompleted,
+    evaluationScore:
+      evalScore ?? enrollment?.evaluationScore,
+    evaluationStatus:
+      enrollment?.evaluationStatus || 'PENDING',
+    evaluationDate: enrollment?.evaluationDate,
+    certificateId: enrollment?.certificateId,
   };
+
+  try {
+    const saved = await onUpdateEnrollment(updatedEnrollment);
+
+    if (saved) {
+      setCompletedLessonIds(newCompleted);
+    } else {
+      setProgressError(
+        'No se pudo guardar el avance. Intenta nuevamente.'
+      );
+    }
+
+  } catch (error) {
+    console.error('Error al guardar avance:', error);
+
+    setProgressError(
+      'Ocurrió un error al guardar el avance académico.'
+    );
+
+  } finally {
+    setIsSavingProgress(false);
+  }
+};
 
   // Submit Evaluation
   const handleSubmitEvaluation = () => {
@@ -362,20 +396,30 @@ const [progressError, setProgressError] = useState<string | null>(null);
                     </p>
                   </div>
 
-                  <button
-                    id="btn-toggle-complete-lesson"
-                    onClick={() => handleToggleCompleteLesson(activeLesson.id)}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md shrink-0 ${
-                      completedLessonIds.includes(activeLesson.id)
-                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                        : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    {completedLessonIds.includes(activeLesson.id)
-                      ? 'Completada ✓'
-                      : 'Marcar como Completada'}
-                  </button>
+                 <button
+  id="btn-toggle-complete-lesson"
+  onClick={() => handleToggleCompleteLesson(activeLesson.id)}
+  disabled={isSavingProgress}
+  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${
+    completedLessonIds.includes(activeLesson.id)
+      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+      : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+  }`}
+>
+  <CheckCircle2 className="w-4 h-4" />
+
+  {isSavingProgress
+    ? 'Guardando avance...'
+    : completedLessonIds.includes(activeLesson.id)
+      ? 'Completada ✓'
+      : 'Marcar como Completada'}
+</button>
+
+                  {progressError && (
+  <p role="alert" className="text-xs text-rose-400">
+    {progressError}
+  </p>
+)}
                 </div>
 
                 {/* Instructor & Lesson Context */}
