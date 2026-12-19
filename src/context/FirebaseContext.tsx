@@ -4,6 +4,7 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithEmailAndPassword,
+  sendEmailVerification,
   signOut,
 } from 'firebase/auth';
 import { auth, googleProvider, MASTER_ADMIN_EMAIL } from '../firebase';
@@ -69,12 +70,24 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       try {
         const result = await signInWithEmailAndPassword(
-          auth,
-          email.trim().toLowerCase(),
-          password
-        );
+  auth,
+  email.trim().toLowerCase(),
+  password
+);
 
-        return result.user;
+if (!result.user.emailVerified) {
+  await sendEmailVerification(result.user);
+
+  await signOut(auth);
+
+  setAuthError(
+    'Tu correo todavía no está verificado. Hemos enviado un enlace de verificación a tu correo electrónico.'
+  );
+
+  return null;
+}
+
+return result.user;
 
       } catch (error: any) {
         console.error(
