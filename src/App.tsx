@@ -514,6 +514,27 @@ export default function App() {
     navigateToPublic(newRole);
   };
 
+  // Validar suscripción mensual del estudiante
+const hasActiveStudentSubscription = (user: User): boolean => {
+  if (user.role !== 'STUDENT') return false;
+
+  if (user.status !== 'ACTIVE') return false;
+
+  if (!user.accessExpiresAt) return false;
+
+  // Comprobar formato YYYY-MM-DD
+  const expirationDate = user.accessExpiresAt.slice(0, 10);
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expirationDate)) {
+    return false;
+  }
+
+  const today = new Date().toLocaleDateString('en-CA', {
+    timeZone: 'America/Tegucigalpa'
+  });
+
+  return today <= expirationDate;
+};
   // Student Authentication Handlers
   const handleStudentLoginSuccess = (user: User) => {
     setActiveStudentUser(user);
@@ -1273,7 +1294,17 @@ return true;
                 certificates={studentCertificates}
                 studentName={activeStudentUser.name}
                 studentUser={activeStudentUser}
-                onOpenCourse={(course) => setActiveModalCourse(course)}
+                onOpenCourse={(course) => {
+  if (!hasActiveStudentSubscription(activeStudentUser)) {
+    showToast(
+      'Tu suscripción mensual no está activa o ha vencido. Contacta a TalentUp Academy para renovarla.',
+      'error'
+    );
+    return;
+  }
+
+  setActiveModalCourse(course);
+}}
                 onGoToStats={() => setActiveTab('student-stats')}
                 onGoToProfile={() => setActiveTab('student-profile')}
                 onLogout={handleStudentLogout}
