@@ -148,8 +148,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             Bienvenido, {studentName}
           </h1>
           <p className="text-slate-300 text-sm mt-2 leading-relaxed">
-            Tienes acceso a los programas asignados por TalentUp Academy by Optimun Talent. Completa el 100% de las lecciones en video y aprueba la evaluación oficial (mínimo 80/100 pts) para emitir y descargar tus diplomas PDF.
-          </p>
+  Tu membresía activa de TalentUp Academy by Optimum Talent te permite acceder libremente a todas las capacitaciones disponibles en nuestro catálogo. Aprende a tu ritmo, completa el 100% de las lecciones y aprueba la evaluación oficial con una calificación mínima de 80/100 puntos para obtener tus diplomas.
+</p>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
