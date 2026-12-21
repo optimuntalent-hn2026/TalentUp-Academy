@@ -75,6 +75,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   password
 );
 
+// Actualizar el estado de verificación del usuario
+await result.user.reload();
+
 if (!result.user.emailVerified) {
   await sendEmailVerification(result.user);
 
