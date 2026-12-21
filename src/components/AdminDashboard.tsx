@@ -3916,7 +3916,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   Nueva fecha de vencimiento:
                 </p>
                 <p className="text-indigo-700 font-bold pl-5 text-sm">
-                  {formatSpanishDate(formatDateToISO(calculateExpirationDate(new Date(), editingAccessPeriod)))}
+                  {formatSpanishDate(formatDateToISO(
+  calculateExpirationDate(
+    (() => {
+      const now = new Date();
+
+      const currentExpiry = editingAccessUser.accessExpiresAt
+        ? new Date(editingAccessUser.accessExpiresAt + 'T00:00:00')
+        : null;
+
+      return currentExpiry &&
+        !isNaN(currentExpiry.getTime()) &&
+        currentExpiry > now
+          ? currentExpiry
+          : now;
+    })(),
+    editingAccessPeriod
+  )
+))}
                 </p>
               </div>
 
@@ -3933,7 +3950,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => {
                     if (onUpdateUser && editingAccessUser) {
                       const now = new Date();
-                      const newExpiry = calculateExpirationDate(now, editingAccessPeriod);
+
+const currentExpiry = editingAccessUser.accessExpiresAt
+  ? new Date(editingAccessUser.accessExpiresAt + 'T00:00:00')
+  : null;
+
+const renewalStart =
+  currentExpiry &&
+  !isNaN(currentExpiry.getTime()) &&
+  currentExpiry > now
+    ? currentExpiry
+    : now;
+
+const newExpiry = calculateExpirationDate(
+  renewalStart,
+  editingAccessPeriod
+);
                       const updatedUser: User = {
                         ...editingAccessUser,
                         accessDuration: editingAccessPeriod,
