@@ -46,24 +46,55 @@ export const ACCESS_PERIOD_OPTIONS: AccessPeriodOption[] = [
   },
 ];
 
-export function calculateExpirationDate(startDate: Date | string, period: AccessPeriod): Date {
-  const d = typeof startDate === 'string' ? new Date(startDate + 'T00:00:00') : new Date(startDate);
+export function calculateExpirationDate(
+  startDate: Date | string,
+  period: AccessPeriod
+): Date {
+  const d =
+    typeof startDate === 'string'
+      ? new Date(startDate + 'T00:00:00')
+      : new Date(startDate);
+
   if (isNaN(d.getTime())) {
-    return new Date();
+    throw new Error('Fecha de inicio inválida');
   }
-  
+
   const result = new Date(d);
+
   if (period === '4_DAYS_DEMO') {
     result.setDate(result.getDate() + 4);
-  } else if (period === '1_MONTH') {
-    result.setMonth(result.getMonth() + 1);
-  } else if (period === '3_MONTHS') {
-    result.setMonth(result.getMonth() + 3);
-  } else if (period === '6_MONTHS') {
-    result.setMonth(result.getMonth() + 6);
-  } else if (period === '1_YEAR') {
-    result.setFullYear(result.getFullYear() + 1);
+    return result;
   }
+
+  const monthsToAdd: Record<AccessPeriod, number> = {
+    '4_DAYS_DEMO': 0,
+    '1_MONTH': 1,
+    '3_MONTHS': 3,
+    '6_MONTHS': 6,
+    '1_YEAR': 12,
+  };
+
+  const months = monthsToAdd[period];
+
+  if (months === undefined) {
+    throw new Error('Período de acceso inválido');
+  }
+
+  const originalDay = result.getDate();
+
+  result.setDate(1);
+  result.setMonth(result.getMonth() + months);
+
+  const lastDayOfTargetMonth = new Date(
+    result.getFullYear(),
+    result.getMonth() + 1,
+    0
+  ).getDate();
+
+  result.setDate(
+    Math.min(originalDay, lastDayOfTargetMonth)
+  );
+
   return result;
 }
 
