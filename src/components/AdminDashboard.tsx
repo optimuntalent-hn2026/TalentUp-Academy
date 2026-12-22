@@ -634,9 +634,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!newUserName.trim() || !newUserEmail.trim()) return;
 
     const now = new Date();
-    const createdAtStr = formatDateToISO(now);
-    const expiryDate = calculateExpirationDate(now, newUserAccessPeriod);
-    const expiresAtStr = formatDateToISO(expiryDate);
+const createdAtStr = formatDateToISO(now);
+
+// El vencimiento se calculará al activar la membresía.
+const expiresAtStr = '';
 
     const newUser: User = {
       id: `u-${Date.now()}`,
