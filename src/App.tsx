@@ -39,6 +39,8 @@ import {
   fetchExistingStudentProfile,
   createUserDoc,
   updateUserDoc,
+  
+    updateStudentMembershipDoc,
   deleteUserDoc,
   fetchAllCompaniesAdmin,
   createCompanyDoc,
