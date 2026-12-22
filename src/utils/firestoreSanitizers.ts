@@ -78,10 +78,7 @@ export function sanitizeUserForFirestore(user: User, includePassword = false): R
   if (user.assignedCoursesCount !== undefined) {
     payload.assignedCoursesCount = Math.max(0, Math.min(500, Number(user.assignedCoursesCount) || 0));
   }
-  // Never store the master admin password in Firestore
-  if (includePassword && user.role !== 'ADMIN' && user.temporaryPassword !== undefined) {
-    payload.temporaryPassword = clampStr(user.temporaryPassword, 128);
-  }
+  
   if (user.jobTitle !== undefined) payload.jobTitle = clampStr(user.jobTitle, 120);
   if (user.phone !== undefined) payload.phone = clampStr(user.phone, 40);
   if (user.location !== undefined) payload.location = clampStr(user.location, 150);
