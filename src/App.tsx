@@ -1083,7 +1083,12 @@ return true;
 
   try {
     // Primero confirmar el cambio en Firestore
-    await updateUserDoc(updated, false);
+    await updateStudentMembershipDoc(
+  updated.id,
+  updated.status,
+  updated.accessDuration || '1_MONTH',
+  updated.accessExpiresAt || ''
+);
 
     // Después actualizar la interfaz
     setUsers(prev =>
