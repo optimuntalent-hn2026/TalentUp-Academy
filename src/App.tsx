@@ -1052,22 +1052,64 @@ return true;
     showToast(`Datos actualizados para ${updatedUser.name}.`);
   };
 
-  const handleToggleUserStatus = (userId: string) => {
-    setUsers(prev => prev.map(u => {
-      if (u.id === userId) {
-        const nextStatus = u.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-        const updated = { ...u, status: nextStatus as User['status'] };
-        if (firebaseUser && (isVerifiedAdminUser || activeCompany?.status === 'ACTIVE')) {
-          updateUserDoc(updated, false).catch((err) =>
-            console.error('Error updating user status in Firestore:', err)
-          );
-        }
-        showToast(`Estado de ${u.name} cambiado a: ${nextStatus === 'ACTIVE' ? 'Activo' : 'Baja Temporal'}`);
-        return updated;
-      }
-      return u;
-    }));
+  const handleToggleUserStatus = async (
+  userId: string
+): Promise<void> => {
+
+  const user = users.find(u => u.id === userId);
+
+  if (!user) {
+    showToast('No se encontró el estudiante.', 'error');
+    return;
+  }
+
+  if (!firebaseUser || !isVerifiedAdminUser) {
+    showToast(
+      'Solo el Usuario Maestro puede modificar este estado.',
+      'error'
+    );
+    return;
+  }
+
+  const nextStatus: User['status'] =
+    user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+
+  const updated: User = {
+    ...user,
+    status: nextStatus,
   };
+
+  try {
+    // Primero confirmar el cambio en Firestore
+    await updateUserDoc(updated, false);
+
+    // Después actualizar la interfaz
+    setUsers(prev =>
+      prev.map(u => u.id === userId ? updated : u)
+    );
+
+    if (activeStudentUser?.id === userId) {
+      setActiveStudentUser(updated);
+    }
+
+    showToast(
+      `Estado de ${user.name} cambiado a: ${
+        nextStatus === 'ACTIVE' ? 'Activo' : 'Baja Temporal'
+      }`
+    );
+
+  } catch (error) {
+    console.error(
+      'Error actualizando estado del estudiante:',
+      error
+    );
+
+    showToast(
+      'No se pudo guardar el cambio en Firestore.',
+      'error'
+    );
+  }
+};
 
   const handleDeleteUser = (userId: string) => {
     setUsers(prev => prev.filter(u => u.id !== userId));
