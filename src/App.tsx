@@ -24,6 +24,11 @@ import { PasswordRecoveryModal } from './components/PasswordRecoveryModal';
 import { HomeView } from './components/HomeView';
 import { Footer } from './components/Footer';
 import { generateCertificatePDF } from './utils/pdfGenerator';
+import {
+  calculateExpirationDate,
+  formatDateToISO,
+} from './utils/dateUtils';
+
 import { getDiplomaDesignConfig, saveDiplomaDesignConfig } from './utils/diplomaDesignStorage';
 import { useFirebase } from './context/FirebaseContext';
 import {
@@ -1074,19 +1079,49 @@ return true;
   }
 
   const nextStatus: User['status'] =
-    user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+  user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
-  const updated: User = {
-    ...user,
-    status: nextStatus,
-  };
+const validPeriods = [
+  '4_DAYS_DEMO',
+  '1_MONTH',
+  '3_MONTHS',
+  '6_MONTHS',
+  '1_YEAR',
+] as const;
+
+if (
+  !user.accessDuration ||
+  !validPeriods.some(period => period === user.accessDuration)
+) {
+  showToast(
+    'El estudiante no tiene un período de acceso válido.',
+    'error'
+  );
+  return;
+}
+
+let expirationDate = user.accessExpiresAt || '';
+
+if (nextStatus === 'ACTIVE' && !expirationDate) {
+  const now = new Date();
+
+  expirationDate = formatDateToISO(
+    calculateExpirationDate(now, user.accessDuration)
+  );
+}
+
+const updated: User = {
+  ...user,
+  status: nextStatus,
+  accessExpiresAt: expirationDate,
+};
 
   try {
     // Primero confirmar el cambio en Firestore
     await updateStudentMembershipDoc(
   updated.id,
   updated.status,
-  updated.accessDuration || '1_MONTH',
+  updated.accessDuration!,
   updated.accessExpiresAt || ''
 );
 
