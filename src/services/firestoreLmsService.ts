@@ -447,6 +447,37 @@ export async function updateUserDoc(user: User, isSelfProfileUpdate = false): Pr
   }
 }
 
+export async function updateStudentMembershipDoc(
+  userId: string,
+  status: 'ACTIVE' | 'INACTIVE',
+  accessDuration: '4_DAYS_DEMO' | '1_MONTH' | '3_MONTHS' | '6_MONTHS' | '1_YEAR',
+  accessExpiresAt: string
+): Promise<void> {
+
+  const id = sanitizeId(userId, 'usr');
+
+  const path = `users/${id}`;
+
+  try {
+    await updateDoc(
+      doc(db, 'users', id),
+      {
+        status,
+        accessDuration,
+        accessExpiresAt,
+        updatedTimestamp: serverTimestamp(),
+      }
+    );
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      path
+    );
+
+    throw error;
+  }
+}
 export async function deleteUserDoc(userId: string): Promise<void> {
   const id = sanitizeId(userId, 'usr');
   const path = `users/${id}`;
