@@ -1102,6 +1102,20 @@ if (
 
 let expirationDate = user.accessExpiresAt || '';
 
+// Evitar reactivar membresías vencidas
+if (nextStatus === 'ACTIVE' && expirationDate) {
+  const today = formatDateToISO(new Date());
+
+  if (expirationDate < today) {
+    showToast(
+      'La membresía está vencida. Primero debes renovar su período de acceso.',
+      'error'
+    );
+    return;
+  }
+}
+
+// Calcular vencimiento durante la primera activación
 if (nextStatus === 'ACTIVE' && !expirationDate) {
   const now = new Date();
 
