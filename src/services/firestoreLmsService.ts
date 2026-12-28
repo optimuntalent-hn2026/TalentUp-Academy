@@ -596,34 +596,84 @@ export async function fetchMyEnrollments(uid: string, email: string): Promise<En
   }
 }
 
-export async function upsertEnrollmentDoc(enrollment: Enrollment, fallbackOwnerUid?: string): Promise<void> {
+export async function upsertEnrollmentDoc(
+  enrollment: Enrollment,
+  fallbackOwnerUid?: string
+): Promise<void> {
+
   const id = sanitizeId(enrollment.id, 'enr');
   const path = `enrollments/${id}`;
+
   try {
+    const currentUid = auth.currentUser?.uid;
+
+    if (!currentUid) {
+      throw new Error('Debes iniciar sesión para guardar tu avance.');
+    }
+
+    const ownerUid = enrollment.ownerUid || fallbackOwnerUid;
+
+    if (ownerUid !== currentUid) {
+      throw new Error('La inscripción no corresponde al usuario autenticado.');
+    }
+
     const ref = doc(db, 'enrollments', id);
     const existingSnap = await getDoc(ref);
-    const ownerUid = enrollment.ownerUid || fallbackOwnerUid || auth.currentUser?.uid;
-    const clean = sanitizeEnrollmentForFirestore({ ...enrollment, id, ownerUid });
+
+    const clean = sanitizeEnrollmentForFirestore({
+      ...enrollment,
+      id,
+      ownerUid: currentUid,
+    });
 
     if (!existingSnap.exists()) {
+
+      // Crear inscripción sin calificaciones ni certificados
+      const {
+        evaluationScore,
+        evaluationStatus,
+        evaluationDate,
+        certificateId,
+        ...studentEnrollment
+      } = clean;
+
       await setDoc(ref, {
-        ...clean,
+        ...studentEnrollment,
         createdTimestamp: serverTimestamp(),
         updatedTimestamp: serverTimestamp(),
       });
+
     } else {
+
+      // Verificar que la inscripción pertenece al estudiante
       const existingData = existingSnap.data();
-      await setDoc(ref, {
-        ...clean,
-        userId: existingData.userId || clean.userId,
-        courseId: existingData.courseId || clean.courseId,
-        enrolledAt: existingData.enrolledAt || clean.enrolledAt,
-        createdTimestamp: existingData.createdTimestamp || serverTimestamp(),
+
+      if (
+        existingData.ownerUid !== currentUid &&
+        existingData.studentEmail?.toLowerCase() !==
+          auth.currentUser?.email?.toLowerCase()
+      ) {
+        throw new Error(
+          'No tienes autorización para modificar esta inscripción.'
+        );
+      }
+
+      // Actualizar únicamente el progreso académico
+      await updateDoc(ref, {
+        ownerUid: currentUid,
+        status: clean.status,
+        progressPercentage: clean.progressPercentage,
+        completedLessonIds: clean.completedLessonIds,
         updatedTimestamp: serverTimestamp(),
       });
     }
+
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      path
+    );
   }
 }
 
