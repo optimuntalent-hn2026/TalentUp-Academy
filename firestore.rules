@@ -658,18 +658,13 @@ service cloud.firestore {
         isCompanyManagerOf(resource.data.companyId)
       );
 
-      allow create: if isValidId(certificateId) && isVerifiedUser() &&
-        isValidCertificate(incoming()) &&
-        incoming().id == certificateId &&
-        incoming().createdTimestamp == request.time &&
-        incoming().updatedTimestamp == request.time &&
-        exists(/databases/$(database)/documents/courses/$(incoming().courseId)) && (
-          isAdmin() ||
-          (
-            incoming().ownerUid == request.auth.uid &&
-            incoming().score >= 80
-          )
-        );
+      allow create: if isValidId(certificateId) &&
+  isAdmin() &&
+  isValidCertificate(incoming()) &&
+  incoming().id == certificateId &&
+  incoming().createdTimestamp == request.time &&
+  incoming().updatedTimestamp == request.time &&
+  exists(/databases/$(database)/documents/courses/$(incoming().courseId));
 
       allow update: if isValidId(certificateId) && isVerifiedUser() &&
         isValidCertificate(incoming()) &&
