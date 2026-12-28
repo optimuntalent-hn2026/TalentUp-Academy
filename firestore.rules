@@ -632,8 +632,7 @@ service cloud.firestore {
             incoming().ownerUid == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'status', 'progressPercentage', 'completedLessonIds',
-              'evaluationScore', 'evaluationStatus', 'evaluationDate',
-              'certificateId', 'ownerUid', 'updatedTimestamp'
+              'ownerUid', 'updatedTimestamp'
             ])
           )
         );
