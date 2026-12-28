@@ -202,94 +202,60 @@ const handleToggleCompleteLesson = async (
 
   // Submit Evaluation
   const handleSubmitEvaluation = () => {
-    let correctCount = 0;
-    evaluationQuestions.forEach((q, idx) => {
-      if (userAnswers[idx] === q.correctAnswerIndex) {
-        correctCount++;
-      }
-    });
+  if (evaluationQuestions.length === 0) {
+    alert('Esta capacitación todavía no tiene preguntas disponibles.');
+    return;
+  }
 
-    const calculatedScore = Math.round((correctCount / evaluationQuestions.length) * 100);
-    const passed = calculatedScore >= course.evaluation.passingScore;
-    setEvalScore(calculatedScore);
-    setEvalSubmitted(true);
+  let correctCount = 0;
 
-    const todayStr = new Date().toLocaleDateString('es-ES', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric'
-    });
-
-    let certId = enrollment?.certificateId;
-
-    if (passed) {
-      // Trigger confetti celebration!
-      confetti({
-        particleCount: 120,
-        spread: 80,
-        origin: { y: 0.6 },
-        colors: ['#4f46e5', '#d97706', '#10b981', '#6366f1']
-      });
-
-      // Generate certificate if not already created
-      if (!existingCert) {
-        const certCode = `OPT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-        const newCert: Certificate = {
-          id: `cert-${Date.now()}`,
-          certificateCode: certCode,
-          userId: studentId,
-          studentName: studentName,
-          courseId: course.id,
-          courseTitle: course.title,
-          instructorName: course.instructorName,
-          issueDate: todayStr,
-          score: calculatedScore,
-          durationHours: course.durationHours,
-          qrVerificationUrl: `https://optimumtalent.com/verify/${certCode}`,
-        };
-        certId = newCert.id;
-        onIssueCertificate(newCert);
-      }
-
-      // Open Diploma view immediately upon passing to deliver the document
-      setShowDiplomaModal(true);
+  evaluationQuestions.forEach((q, idx) => {
+    if (userAnswers[idx] === q.correctAnswerIndex) {
+      correctCount++;
     }
+  });
 
-    const updatedEnrollment: Enrollment = {
-      id: enrollment?.id || `enr-${Date.now()}`,
-      userId: studentId,
-      courseId: course.id,
-      enrolledAt: enrollment?.enrolledAt || new Date().toISOString().split('T')[0],
-      status: 'COMPLETED',
-      progressPercentage: 100,
-      completedLessonIds: course.lessons.map(l => l.id),
-      evaluationScore: calculatedScore,
-      evaluationStatus: passed ? 'PASSED' : 'FAILED',
-      evaluationDate: new Date().toISOString().split('T')[0],
-      certificateId: certId,
-    };
-    onUpdateEnrollment(updatedEnrollment);
-  };
+  const calculatedScore = Math.round(
+    (correctCount / evaluationQuestions.length) * 100
+  );
 
-  const getOrBuildCertificate = (): Certificate => {
-    return existingCert || {
-      id: `cert-${Date.now()}`,
-      certificateCode: `OPT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-      userId: studentId,
-      studentName: studentName,
-      courseId: course.id,
-      courseTitle: course.title,
-      instructorName: course.instructorName,
-      issueDate: 'Hoy',
-      score: evalScore || 90,
-      durationHours: course.durationHours,
-      qrVerificationUrl: `https://optimumtalent.com/verify/OPT-sample`,
-    };
-  };
+  const passed =
+    calculatedScore >= course.evaluation.passingScore;
+
+  // Mostrar resultado únicamente como práctica académica
+  setEvalScore(calculatedScore);
+  setEvalSubmitted(true);
+
+  // No emitir certificados oficiales desde React.
+  // No modificar calificaciones verificadas en Firestore.
+  // No alterar el progreso académico existente.
+
+  console.info(
+    `Evaluación de práctica finalizada. Resultado: ${calculatedScore}/100. ${
+      passed ? 'Aprobado en práctica' : 'No aprobado en práctica'
+    }`
+  );
+};
+ const getOrBuildCertificate = (): Certificate => {
+  if (!existingCert) {
+    throw new Error(
+      'No existe un certificado oficial emitido para esta capacitación.'
+    );
+  }
+
+  return existingCert;
+};
 
   const handleDownloadDiploma = () => {
-    generateCertificatePDF(getOrBuildCertificate());
-  };
+  if (!existingCert) {
+    alert(
+      'No tienes un certificado oficial emitido para esta capacitación.'
+    );
+    return;
+  }
+
+  generateCertificatePDF(existingCert);
+};
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
@@ -556,7 +522,11 @@ const handleToggleCompleteLesson = async (
                         <div className="flex items-center gap-2">
                           <button
                             id="btn-view-diploma-eval"
-                            onClick={() => setShowDiplomaModal(true)}
+                            onClick={() => {
+  if (existingCert) {
+    setShowDiplomaModal(true);
+  }
+}}
                             className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold shadow-lg transition-all"
                             title="Ver documento oficial de diploma con campos editables"
                           >
@@ -734,7 +704,7 @@ const handleToggleCompleteLesson = async (
             </div>
 
             {/* Certificate Quick Card if issued */}
-            {(existingCert || (evalSubmitted && (evalScore || 0) >= 80)) && (
+            {existingCert && (
               <div className="mt-4 p-3 rounded-xl bg-gradient-to-tr from-amber-950/40 via-slate-900 to-indigo-950/50 border border-amber-500/30">
                 <div className="flex items-center gap-2 text-amber-400 text-xs font-bold">
                   <Award className="w-4 h-4" />
@@ -745,7 +715,11 @@ const handleToggleCompleteLesson = async (
                 </p>
                 <div className="mt-2 space-y-1.5">
                   <button
-                    onClick={() => setShowDiplomaModal(true)}
+                    onClick={() => {
+  if (existingCert) {
+    setShowDiplomaModal(true);
+  }
+}}
                     className="w-full py-1.5 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-sm"
                   >
                     <Award className="w-3.5 h-3.5" />
@@ -768,9 +742,9 @@ const handleToggleCompleteLesson = async (
       </div>
 
       {/* Interactive Official Diploma Document Modal */}
-      {showDiplomaModal && (
-        <DiplomaModal
-          certificate={getOrBuildCertificate()}
+      {showDiplomaModal && existingCert && (
+  <DiplomaModal
+    certificate={existingCert}
           isOpen={showDiplomaModal}
           onClose={() => setShowDiplomaModal(false)}
           canEdit={true}
