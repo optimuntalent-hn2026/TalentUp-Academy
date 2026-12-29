@@ -158,7 +158,7 @@ interface AdminDashboardProps {
   activeSubtab: 'admin-kpis' | 'admin-users' | 'admin-companies' | 'admin-courses' | 'admin-certs' | 'admin-expiring' | 'admin-diploma-design' | 'admin-email-marketing' | 'admin-quotes';
   onSubtabChange: (subtab: 'admin-kpis' | 'admin-users' | 'admin-companies' | 'admin-courses' | 'admin-certs' | 'admin-expiring' | 'admin-diploma-design' | 'admin-email-marketing' | 'admin-quotes') => void;
   onAddUser: (user: User) => void;
-  onUpdateUser?: (user: User) => void;
+  onUpdateUser?: (user: User) => Promise<boolean>;
   onToggleUserStatus: (userId: string) => void;
   onDeleteUser: (userId: string) => void;
   onAddCourse: (course: Course) => void;
@@ -3948,7 +3948,7 @@ const expiresAtStr = '';
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (onUpdateUser && editingAccessUser) {
                       const now = new Date();
 
@@ -3972,8 +3972,11 @@ const newExpiry = calculateExpirationDate(
                         accessDuration: editingAccessPeriod,
                         accessExpiresAt: formatDateToISO(newExpiry),
                       };
-                      onUpdateUser(updatedUser);
-                      setEditingAccessUser(null);
+                      const saved = await onUpdateUser(updatedUser);
+
+if (saved) {
+  setEditingAccessUser(null);
+}
                     }
                   }}
                   className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-sm"
