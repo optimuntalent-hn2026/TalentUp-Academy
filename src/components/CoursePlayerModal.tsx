@@ -158,24 +158,18 @@ const handleToggleCompleteLesson = async (
     : 0;
 
   const updatedEnrollment: Enrollment = {
-    id: enrollment?.id || `enr-${studentId}-${course.id}`,
-    userId: studentId,
-    courseId: course.id,
-    enrolledAt:
-      enrollment?.enrolledAt ||
-      new Date().toISOString().split('T')[0],
-    status: newProgress === 100
-      ? 'COMPLETED'
-      : 'IN_PROGRESS',
-    progressPercentage: newProgress,
-    completedLessonIds: newCompleted,
-    evaluationScore:
-      evalScore ?? enrollment?.evaluationScore,
-    evaluationStatus:
-      enrollment?.evaluationStatus || 'PENDING',
-    evaluationDate: enrollment?.evaluationDate,
-    certificateId: enrollment?.certificateId,
-  };
+  id: enrollment?.id || `enr-${studentId}-${course.id}`,
+  userId: studentId,
+  courseId: course.id,
+  enrolledAt:
+    enrollment?.enrolledAt ||
+    new Date().toISOString().split('T')[0],
+  status: newProgress === 100
+    ? 'COMPLETED'
+    : 'IN_PROGRESS',
+  progressPercentage: newProgress,
+  completedLessonIds: newCompleted,
+};
 
   try {
     const saved = await onUpdateEnrollment(updatedEnrollment);
