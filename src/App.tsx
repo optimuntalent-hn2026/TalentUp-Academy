@@ -1046,18 +1046,108 @@ return true;
     }
   };
 
-  const handleUpdateUser = (updatedUser: User) => {
-    setUsers(prev => prev.map(u => u.id === updatedUser.id ? updatedUser : u));
+  const handleUpdateUser = async (
+  updatedUser: User
+): Promise<boolean> => {
+
+  const existingUser = users.find(
+    u => u.id === updatedUser.id
+  );
+
+  if (!existingUser) {
+    showToast('No se encontró el estudiante.', 'error');
+    return false;
+  }
+
+  if (!firebaseUser) {
+    showToast(
+      'Debes iniciar sesión para actualizar estudiantes.',
+      'error'
+    );
+    return false;
+  }
+
+  const membershipChanged =
+    existingUser.accessDuration !== updatedUser.accessDuration ||
+    existingUser.accessExpiresAt !== updatedUser.accessExpiresAt ||
+    existingUser.status !== updatedUser.status;
+
+  try {
+    if (membershipChanged) {
+
+      if (!isVerifiedAdminUser) {
+        showToast(
+          'Solo el Usuario Maestro puede modificar membresías.',
+          'error'
+        );
+        return false;
+      }
+
+      if (
+        !updatedUser.accessDuration ||
+        !updatedUser.accessExpiresAt
+      ) {
+        showToast(
+          'Debes seleccionar un período y una fecha de vencimiento.',
+          'error'
+        );
+        return false;
+      }
+
+      await updateStudentMembershipDoc(
+        updatedUser.id,
+        updatedUser.status,
+        updatedUser.accessDuration,
+        updatedUser.accessExpiresAt
+      );
+
+    } else {
+
+      if (
+        !isVerifiedAdminUser &&
+        activeCompany?.status !== 'ACTIVE'
+      ) {
+        showToast(
+          'No tienes autorización para actualizar este estudiante.',
+          'error'
+        );
+        return false;
+      }
+
+      await updateUserDoc(updatedUser, false);
+    }
+
+    // Actualizar React después de confirmar Firestore
+    setUsers(prev =>
+      prev.map(u =>
+        u.id === updatedUser.id ? updatedUser : u
+      )
+    );
+
     if (activeStudentUser?.id === updatedUser.id) {
       setActiveStudentUser(updatedUser);
     }
-    if (firebaseUser && (isVerifiedAdminUser || activeCompany?.status === 'ACTIVE')) {
-      updateUserDoc(updatedUser, false).catch((err) =>
-        console.error('Error updating user in Firestore:', err)
-      );
-    }
-    showToast(`Datos actualizados para ${updatedUser.name}.`);
-  };
+
+    showToast(
+      `Datos actualizados para ${updatedUser.name}.`
+    );
+
+    return true;
+
+  } catch (error) {
+    console.error(
+      'Error actualizando estudiante:',
+      error
+    );
+
+    showToast(
+      'No se pudieron guardar los cambios en Firestore.',
+      'error'
+    );
+
+    return false;
+  }
+};
 
   const handleToggleUserStatus = async (
   userId: string
