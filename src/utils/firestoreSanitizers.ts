@@ -75,6 +75,11 @@ export function sanitizeUserForFirestore(user: User, includePassword = false): R
   }
   if (user.accessDuration !== undefined) payload.accessDuration = user.accessDuration;
   if (user.accessExpiresAt !== undefined) payload.accessExpiresAt = clampStr(user.accessExpiresAt, 40);
+
+  if (user.accessExpiresTimestamp !== undefined) {
+  payload.accessExpiresTimestamp = user.accessExpiresTimestamp;
+}
+  
   if (user.assignedCoursesCount !== undefined) {
     payload.assignedCoursesCount = Math.max(0, Math.min(500, Number(user.assignedCoursesCount) || 0));
   }
