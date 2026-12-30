@@ -494,6 +494,8 @@ export async function updateStudentMembershipDoc(
       path
     );
   }
+}
+
 export async function deleteUserDoc(userId: string): Promise<void> {
   const id = sanitizeId(userId, 'usr');
   const path = `users/${id}`;
