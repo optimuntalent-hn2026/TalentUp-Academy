@@ -154,7 +154,7 @@ function canCreateStudentEnrollment(data) {
         data.keys().hasOnly([
           'id', 'ownerUid', 'name', 'legalId', 'contactName', 'email', 'temporaryPassword',
           'logoUrl', 'status', 'maxCollaborators', 'assignedCourseIds', 'createdAt',
-          'accessDuration', 'accessExpiresAt', 'isDemo', 'maxDemoCourses', 'demoStartedAt',
+          'accessDuration', 'accessExpiresAt', 'accessExpiresTimestamp', 'isDemo', 'maxDemoCourses', 'demoStartedAt',
           'createdTimestamp', 'updatedTimestamp'
         ]) &&
         isValidId(data.id) &&
@@ -173,6 +173,8 @@ function canCreateStudentEnrollment(data) {
         (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 200000)) &&
         (!('accessDuration' in data) || (data.accessDuration is string && isValidAccessDuration(data.accessDuration))) &&
         (!('accessExpiresAt' in data) || (data.accessExpiresAt is string && data.accessExpiresAt.size() <= 40)) &&
+        (!('accessExpiresTimestamp' in data) ||
+  data.accessExpiresTimestamp is timestamp) &&
         (!('isDemo' in data) || data.isDemo is bool) &&
         (!('maxDemoCourses' in data) || (data.maxDemoCourses is number && data.maxDemoCourses >= 1 && data.maxDemoCourses <= 10)) &&
         (!('demoStartedAt' in data) || (data.demoStartedAt is string && data.demoStartedAt.size() <= 40));
