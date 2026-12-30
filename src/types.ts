@@ -1,3 +1,5 @@
+import type { Timestamp } from 'firebase/firestore';
+
 export type UserRole = 'ADMIN' | 'COMPANY' | 'STUDENT';
 
 export type AccessPeriod = '4_DAYS_DEMO' | '1_MONTH' | '3_MONTHS' | '6_MONTHS' | '1_YEAR';
@@ -56,6 +58,7 @@ export interface User {
   createdAt: string;
   accessDuration?: AccessPeriod;
   accessExpiresAt?: string;
+  accessExpiresTimestamp?: Timestamp;
   assignedCoursesCount?: number;
   temporaryPassword?: string;
   // Professional & LMS Profile Details
