@@ -73,16 +73,22 @@ export function sanitizeUserForFirestore(user: User, includePassword = false): R
     const safeAvatar = sanitizeImageUrl(user.avatarUrl, 200000);
     if (safeAvatar) payload.avatarUrl = safeAvatar;
   }
-  if (user.accessDuration !== undefined) payload.accessDuration = user.accessDuration;
-  if (user.accessExpiresAt !== undefined) payload.accessExpiresAt = clampStr(user.accessExpiresAt, 40);
+  if (user.accessDuration !== undefined)
+  payload.accessDuration = user.accessDuration;
 
-  if (user.accessExpiresTimestamp !== undefined) {
+if (user.accessExpiresAt !== undefined)
+  payload.accessExpiresAt = clampStr(user.accessExpiresAt, 40);
+
+if (user.accessExpiresTimestamp !== undefined) {
   payload.accessExpiresTimestamp = user.accessExpiresTimestamp;
 }
-  
-  if (user.assignedCoursesCount !== undefined) {
-    payload.assignedCoursesCount = Math.max(0, Math.min(500, Number(user.assignedCoursesCount) || 0));
-  }
+
+if (user.assignedCoursesCount !== undefined) {
+  payload.assignedCoursesCount = Math.max(
+    0,
+    Math.min(500, Number(user.assignedCoursesCount) || 0)
+  );
+}
   
   if (user.jobTitle !== undefined) payload.jobTitle = clampStr(user.jobTitle, 120);
   if (user.phone !== undefined) payload.phone = clampStr(user.phone, 40);
