@@ -10,6 +10,7 @@ import {
   where,
   limit,
   serverTimestamp,
+  Timestamp,
   writeBatch,
   onSnapshot,
   Unsubscribe,
@@ -458,6 +459,23 @@ export async function updateStudentMembershipDoc(
 
   const path = `users/${id}`;
 
+    // Validar el formato YYYY-MM-DD
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(accessExpiresAt)) {
+    throw new Error('Fecha de vencimiento inválida.');
+  }
+
+  // Calcular el final del día en Honduras (UTC-6)
+  const expirationDate = new Date(
+    `${accessExpiresAt}T23:59:59-06:00`
+  );
+
+  // Comprobar que la fecha exista realmente
+  if (isNaN(expirationDate.getTime())) {
+    throw new Error('No se pudo calcular el vencimiento.');
+  }
+
+  const accessExpiresTimestamp = Timestamp.fromDate(expirationDate);
+
   try {
     await updateDoc(
       doc(db, 'users', id),
@@ -465,6 +483,7 @@ export async function updateStudentMembershipDoc(
         status,
         accessDuration,
         accessExpiresAt,
+        accessExpiresTimestamp,
         updatedTimestamp: serverTimestamp(),
       }
     );
@@ -474,10 +493,7 @@ export async function updateStudentMembershipDoc(
       OperationType.UPDATE,
       path
     );
-
-    throw error;
   }
-}
 export async function deleteUserDoc(userId: string): Promise<void> {
   const id = sanitizeId(userId, 'usr');
   const path = `users/${id}`;
