@@ -109,10 +109,12 @@ function canCreateStudentEnrollment(data) {
         data.keys().hasOnly([
           'id', 'ownerUid', 'name', 'email', 'role', 'status', 'department',
           'companyId', 'companyName', 'assignedCourseIds', 'avatarUrl', 'createdAt',
-          'accessDuration', 'accessExpiresAt', 'assignedCoursesCount', 'temporaryPassword',
+          'accessDuration', 'accessExpiresAt', 'accessExpiresTimestamp', 'assignedCoursesCount', 'temporaryPassword',
           'jobTitle', 'phone', 'location', 'bio', 'employeeId', 'learningInterests',
           'notificationPreferences', 'createdTimestamp', 'updatedTimestamp'
         ]) &&
+        (!('accessExpiresTimestamp' in data) ||
+  data.accessExpiresTimestamp is timestamp) &&
         isValidId(data.id) &&
         (!('ownerUid' in data) || isValidOptionalId(data.ownerUid)) &&
         data.name is string && data.name.size() >= 2 && data.name.size() <= 150 &&
